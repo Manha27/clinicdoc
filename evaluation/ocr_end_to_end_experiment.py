@@ -189,8 +189,7 @@ def run_experiment():
             "Tesseract OCR execution",
             "Output handling"
         ],
-        "warmup_runs_per_document_per_method": WARMUP_COUNT,
-        "measured_repeats_per_document_per_method": REPEAT_COUNT,
+        "warmup_runs_per_method": WARMUP_COUNT,        "measured_repeats_per_document_per_method": REPEAT_COUNT,
         "successful_evaluations": successful_evaluations,
         "missing_ground_truth_pairs": missing_pairs,
         "failed_evaluations": failed_evaluations,
@@ -209,9 +208,10 @@ def run_experiment():
             continue
 
         summary["methods"][method] = {
-            "documents_evaluated": len({
-                row["filename"] for row in rows
-            }),
+        "documents_evaluated": len({
+            (row["category"], row["filename"])
+            for row in rows
+        }),
             "measurements": len(rows),
             "mean_cer": float(np.mean([
                 row["cer"] for row in rows
