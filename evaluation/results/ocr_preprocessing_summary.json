@@ -1,0 +1,250 @@
+{
+    "dataset": "ClinOCR-Bench",
+    "experiment_count": 5,
+    "successful_evaluations": 1920,
+    "missing_ground_truth_pairs": 0,
+    "failed_evaluations": 0,
+    "metrics": {
+        "cer": "Character Error Rate; lower is better",
+        "wer": "Word Error Rate; lower is better",
+        "latency_ms": "Tesseract OCR call time; lower is faster"
+    },
+    "normalization": "Lowercase text and collapse consecutive whitespace.",
+    "experiments": {
+        "baseline_original_psm6": {
+            "documents_evaluated": 384,
+            "overall": {
+                "mean_cer": 0.4053389678394132,
+                "mean_wer": 0.6002586256040535,
+                "mean_latency_ms": 2008.9470835937911,
+                "median_latency_ms": 1525.7620000002134
+            },
+            "categories": {
+                "normal": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.08914119337006365,
+                    "mean_wer": 0.1305838698173284,
+                    "mean_latency_ms": 2140.4904984375435
+                },
+                "handwriting": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.5409887732469376,
+                    "mean_wer": 0.7619854776247061,
+                    "mean_latency_ms": 4604.037785937521
+                },
+                "poor": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.4266270049305926,
+                    "mean_wer": 0.6468252037020903,
+                    "mean_latency_ms": 1178.633926562668
+                },
+                "rotated": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.354531062731161,
+                    "mean_wer": 0.6067835405086661,
+                    "mean_latency_ms": 1434.265032812533
+                },
+                "tables": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.2914505317560092,
+                    "mean_wer": 0.49743106378058977,
+                    "mean_latency_ms": 1795.3550249999353
+                },
+                "mixed": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.7292952410017151,
+                    "mean_wer": 0.9579425981909407,
+                    "mean_latency_ms": 900.9002328125462
+                }
+            }
+        },
+        "grayscale_psm6": {
+            "documents_evaluated": 384,
+            "overall": {
+                "mean_cer": 0.4034350101086492,
+                "mean_wer": 0.5960033465245057,
+                "mean_latency_ms": 1448.128741406208,
+                "median_latency_ms": 1135.971800000334
+            },
+            "categories": {
+                "normal": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.09031341295214215,
+                    "mean_wer": 0.1328014858148049,
+                    "mean_latency_ms": 1559.6681265624568
+                },
+                "handwriting": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.5356318069104162,
+                    "mean_wer": 0.7566830619305941,
+                    "mean_latency_ms": 3390.5658312499154
+                },
+                "poor": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.4200742068785024,
+                    "mean_wer": 0.6391961282582515,
+                    "mean_latency_ms": 858.4209203123976
+                },
+                "rotated": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.35447985113543606,
+                    "mean_wer": 0.6032747705285143,
+                    "mean_latency_ms": 1032.102434375048
+                },
+                "tables": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.2914326498559217,
+                    "mean_wer": 0.4995632205518556,
+                    "mean_latency_ms": 1214.0253437498814
+                },
+                "mixed": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.7286781329194763,
+                    "mean_wer": 0.9445014120630147,
+                    "mean_latency_ms": 633.989792187549
+                }
+            }
+        },
+        "clahe_psm6": {
+            "documents_evaluated": 384,
+            "overall": {
+                "mean_cer": 0.4235997966940676,
+                "mean_wer": 0.6512252580298483,
+                "mean_latency_ms": 1507.7198109374306,
+                "median_latency_ms": 1156.543650000458
+            },
+            "categories": {
+                "normal": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.10928388989247197,
+                    "mean_wer": 0.16327167002109177,
+                    "mean_latency_ms": 1592.1173015625243
+                },
+                "handwriting": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.5499373359954312,
+                    "mean_wer": 0.7597578310569897,
+                    "mean_latency_ms": 3427.8858281249427
+                },
+                "poor": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.4267303748018053,
+                    "mean_wer": 0.8076252821936873,
+                    "mean_latency_ms": 1023.0998031249783
+                },
+                "rotated": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.36016486986521457,
+                    "mean_wer": 0.6109133207874717,
+                    "mean_latency_ms": 1084.2897656249306
+                },
+                "tables": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.3178657388846319,
+                    "mean_wer": 0.5146095306170023,
+                    "mean_latency_ms": 1219.3730562498786
+                },
+                "mixed": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.7776165707248506,
+                    "mean_wer": 1.0511739135028468,
+                    "mean_latency_ms": 699.5531109373303
+                }
+            }
+        },
+        "adaptive_threshold_psm6": {
+            "documents_evaluated": 384,
+            "overall": {
+                "mean_cer": 0.41338211256724783,
+                "mean_wer": 0.7092221991109389,
+                "mean_latency_ms": 1452.8825401042175,
+                "median_latency_ms": 1088.3392000005188
+            },
+            "categories": {
+                "normal": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.10841629365235991,
+                    "mean_wer": 0.1687102214279451,
+                    "mean_latency_ms": 1436.8039375000592
+                },
+                "handwriting": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.5336900097612662,
+                    "mean_wer": 0.7547992586216359,
+                    "mean_latency_ms": 3191.940071874967
+                },
+                "poor": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.4635203793979336,
+                    "mean_wer": 0.9600904429296824,
+                    "mean_latency_ms": 1099.0289046875716
+                },
+                "rotated": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.37611715016314184,
+                    "mean_wer": 0.772903844308425,
+                    "mean_latency_ms": 1173.0611906250488
+                },
+                "tables": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.3020764145233065,
+                    "mean_wer": 0.5099548818014715,
+                    "mean_latency_ms": 1084.527626562533
+                },
+                "mixed": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.696472427905479,
+                    "mean_wer": 1.088874545576474,
+                    "mean_latency_ms": 731.9335093751249
+                }
+            }
+        },
+        "original_psm3": {
+            "documents_evaluated": 384,
+            "overall": {
+                "mean_cer": 0.45384601030681404,
+                "mean_wer": 0.5682009690272887,
+                "mean_latency_ms": 1947.2657111979522,
+                "median_latency_ms": 1561.8187999998554
+            },
+            "categories": {
+                "normal": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.08412577541396343,
+                    "mean_wer": 0.10838818906260111,
+                    "mean_latency_ms": 2213.3643109375216
+                },
+                "handwriting": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.5572544455776265,
+                    "mean_wer": 0.743162857337993,
+                    "mean_latency_ms": 4621.3180046876805
+                },
+                "poor": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.5134785655072125,
+                    "mean_wer": 0.6381643158294841,
+                    "mean_latency_ms": 1066.940785937362
+                },
+                "rotated": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.5051848407868995,
+                    "mean_wer": 0.594788895771076,
+                    "mean_latency_ms": 1215.3981781250423
+                },
+                "tables": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.26315554024245763,
+                    "mean_wer": 0.4137784436230153,
+                    "mean_latency_ms": 1811.054628125106
+                },
+                "mixed": {
+                    "documents_evaluated": 64,
+                    "mean_cer": 0.7998768943127248,
+                    "mean_wer": 0.9109231125395624,
+                    "mean_latency_ms": 755.518359375003
+                }
+            }
+        }
+    }
+}

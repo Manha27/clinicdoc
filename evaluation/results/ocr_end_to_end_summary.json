@@ -1,0 +1,35 @@
+{
+    "dataset": "ClinOCR-Bench",
+    "measurement": "End-to-end clinicdoc.ocr.extract_text() execution time",
+    "includes": [
+        "Image file loading",
+        "Preprocessing",
+        "Tesseract OCR execution",
+        "Output handling"
+    ],
+    "warmup_runs_per_document_per_method": 1,
+    "measured_repeats_per_document_per_method": 2,
+    "successful_evaluations": 1536,
+    "missing_ground_truth_pairs": 0,
+    "failed_evaluations": 0,
+    "methods": {
+        "original": {
+            "documents_evaluated": 384,
+            "measurements": 768,
+            "mean_cer": 0.45426844133297384,
+            "mean_wer": 0.5705154587766269,
+            "mean_latency_ms": 1768.2025796875585,
+            "median_latency_ms": 1316.6108500008704,
+            "p95_latency_ms": 4544.683539999277
+        },
+        "grayscale": {
+            "documents_evaluated": 384,
+            "measurements": 768,
+            "mean_cer": 0.44989404559435564,
+            "mean_wer": 0.5678122118949104,
+            "mean_latency_ms": 1712.7684019531935,
+            "median_latency_ms": 1288.6443999996118,
+            "p95_latency_ms": 4259.916150000934
+        }
+    }
+}

@@ -1,6 +1,6 @@
 
 import os
-from PIL import Image
+from PIL import Image, ImageOps
 import fitz
 import pytesseract
 from pathlib import Path
@@ -9,8 +9,26 @@ pytesseract.pytesseract.tesseract_cmd = os.getenv(
     "TESSERACT_CMD",
     "tesseract"
 )
+
+
 SUPPORTED_IMAGES = {".png", ".jpg", ".jpeg", ".tif", ".tiff"}
 
+
+def preprocess_image(image: Image.Image) -> Image.Image:
+    preprocessing = os.getenv(
+        "OCR_PREPROCESSING",
+        "original"
+    ).lower()
+
+    if preprocessing == "original":
+        return image
+
+    if preprocessing == "grayscale":
+        return ImageOps.grayscale(image)
+
+    raise ValueError(
+        f"Unsupported OCR preprocessing method: {preprocessing}"
+    )
 
 def extract_text(path: str | Path) -> str:
     path = Path(path)
@@ -21,15 +39,32 @@ def extract_text(path: str | Path) -> str:
 
     if suffix == ".pdf":
         pages_text: list[str] = []
+
         with fitz.open(path) as pdf:
             for page in pdf:
-                pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
-                image = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-                pages_text.append(pytesseract.image_to_string(image))
+                pix = page.get_pixmap(
+                    matrix=fitz.Matrix(2, 2),
+                    alpha=False
+                )
+
+                image = Image.frombytes(
+                    "RGB",
+                    [pix.width, pix.height],
+                    pix.samples
+                )
+
+                image = preprocess_image(image)
+                pages_text.append(
+                    pytesseract.image_to_string(image)
+                )
+
         return "\n\n".join(pages_text).strip()
 
     if suffix in SUPPORTED_IMAGES:
         with Image.open(path) as image:
-            return pytesseract.image_to_string(image).strip()
+            processed = preprocess_image(image)
+            return pytesseract.image_to_string(processed).strip()
 
-    raise ValueError(f"Unsupported file type: {suffix or 'no extension'}")
+    raise ValueError(
+        f"Unsupported file type: {suffix or 'no extension'}"
+    )
