@@ -1,0 +1,7 @@
+SYNTHETIC REFERRAL FORM
+Patient Name: Alex Morgan
+Date of Birth: 02/14/1980
+Referring Provider: Dr Taylor Reed
+Specialty: Cardiology
+Referral Date: 05/10/2026
+Reason for Referral: Follow-up evaluation

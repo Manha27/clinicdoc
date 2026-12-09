@@ -1,0 +1,30 @@
+[
+  {
+    "id": "synthetic_referral_001",
+    "text": "REFERRAL FORM\nPatient Name: Alex Morgan\nDate of Birth: 02/14/1980\nReferring Provider: Dr Taylor Reed\nSpecialty: Cardiology\nReferral Date: 05/10/2026\nReason for Referral: Follow-up evaluation",
+    "expected_type": "referral",
+    "expected_fields": {
+      "patient_name": "Alex Morgan",
+      "date_of_birth": "02/14/1980",
+      "member_id": null,
+      "provider_name": "Dr Taylor Reed",
+      "referral_specialty": "Cardiology",
+      "referral_date": "05/10/2026",
+      "diagnosis_or_reason": "Follow-up evaluation"
+    }
+  },
+  {
+    "id": "synthetic_insurance_001",
+    "text": "INSURANCE COVERAGE FORM\nPatient Name: Jamie Lee\nMember ID: ZX-20481\nPolicy Number: ZX-20481\nCoverage: Standard",
+    "expected_type": "insurance",
+    "expected_fields": {
+      "patient_name": "Jamie Lee",
+      "date_of_birth": null,
+      "member_id": "ZX-20481",
+      "provider_name": null,
+      "referral_specialty": null,
+      "referral_date": null,
+      "diagnosis_or_reason": null
+    }
+  }
+]
