@@ -1,0 +1,49 @@
+{
+    "dataset": "ClinOCR-Bench",
+    "documents_evaluated": 384,
+    "missing_pairs": 0,
+    "overall": {
+        "cer": 0.4080571488270686,
+        "wer": 0.595598108471014,
+        "mean_latency_ms": 834.2081395924955
+    },
+    "categories": {
+        "normal": {
+            "documents": 64,
+            "cer": 0.09482082737628557,
+            "wer": 0.13178984861976847,
+            "mean_latency_ms": 969.6605125245696
+        },
+        "handwriting": {
+            "documents": 64,
+            "cer": 0.5394456486648527,
+            "wer": 0.7600814145782979,
+            "mean_latency_ms": 854.6973718621302
+        },
+        "poor": {
+            "documents": 64,
+            "cer": 0.44295531061200016,
+            "wer": 0.6462282152397913,
+            "mean_latency_ms": 736.7539734514139
+        },
+        "rotated": {
+            "documents": 64,
+            "cer": 0.3579209518978001,
+            "wer": 0.6051392952550566,
+            "mean_latency_ms": 1163.6289890739135
+        },
+        "tables": {
+            "documents": 64,
+            "cer": 0.29174652046875493,
+            "wer": 0.504050222762252,
+            "mean_latency_ms": 725.2186484474805
+        },
+        "mixed": {
+            "documents": 64,
+            "cer": 0.7404373794202932,
+            "wer": 0.9576896203710892,
+            "mean_latency_ms": 555.289342195465
+        }
+    },
+    "note": "CER and WER are calculated after lowercasing and collapsing whitespace. Latency measures the Tesseract OCR call, excluding image loading and ground-truth reading. Results are specific to this dataset and configuration."
+}
