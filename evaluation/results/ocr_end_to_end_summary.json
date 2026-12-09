@@ -7,7 +7,7 @@
         "Tesseract OCR execution",
         "Output handling"
     ],
-    "warmup_runs_per_document_per_method": 1,
+    "warmup_runs_per_method": 1,
     "measured_repeats_per_document_per_method": 2,
     "successful_evaluations": 1536,
     "missing_ground_truth_pairs": 0,
@@ -18,18 +18,18 @@
             "measurements": 768,
             "mean_cer": 0.45426844133297384,
             "mean_wer": 0.5705154587766269,
-            "mean_latency_ms": 1768.2025796875585,
-            "median_latency_ms": 1316.6108500008704,
-            "p95_latency_ms": 4544.683539999277
+            "mean_latency_ms": 752.6597643228523,
+            "median_latency_ms": 697.6873000003252,
+            "p95_latency_ms": 1387.167955001678
         },
         "grayscale": {
             "documents_evaluated": 384,
             "measurements": 768,
             "mean_cer": 0.44989404559435564,
             "mean_wer": 0.5678122118949104,
-            "mean_latency_ms": 1712.7684019531935,
-            "median_latency_ms": 1288.6443999996118,
-            "p95_latency_ms": 4259.916150000934
+            "mean_latency_ms": 698.1487856770485,
+            "median_latency_ms": 655.4066499993496,
+            "p95_latency_ms": 1303.4212350003133
         }
     }
 }

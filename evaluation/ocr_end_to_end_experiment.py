@@ -178,24 +178,25 @@ def run_experiment():
         writer.writeheader()
         writer.writerows(all_results)
 
-    summary = {
-        "dataset": "ClinOCR-Bench",
-        "measurement": (
-            "End-to-end clinicdoc.ocr.extract_text() execution time"
-        ),
-        "includes": [
-            "Image file loading",
-            "Preprocessing",
-            "Tesseract OCR execution",
-            "Output handling"
-        ],
-        "warmup_runs_per_method": WARMUP_COUNT,        "measured_repeats_per_document_per_method": REPEAT_COUNT,
-        "successful_evaluations": successful_evaluations,
-        "missing_ground_truth_pairs": missing_pairs,
-        "failed_evaluations": failed_evaluations,
-        "methods": {}
-    }
-
+        summary = {
+            "dataset": "ClinOCR-Bench",
+            "measurement": (
+                "End-to-end clinicdoc.ocr.extract_text() execution time"
+            ),
+            "includes": [
+                "Image file loading",
+                "Preprocessing",
+                "Tesseract OCR execution",
+                "Output handling"
+            ],
+            "warmup_runs_per_method": WARMUP_COUNT,
+            "measured_repeats_per_document_per_method": REPEAT_COUNT,
+            "successful_evaluations": successful_evaluations,
+            "missing_ground_truth_pairs": missing_pairs,
+            "failed_evaluations": failed_evaluations,
+            "methods": {}
+        }
+        
     for method in METHODS:
 
         rows = [
@@ -208,10 +209,10 @@ def run_experiment():
             continue
 
         summary["methods"][method] = {
-        "documents_evaluated": len({
-            (row["category"], row["filename"])
-            for row in rows
-        }),
+            "documents_evaluated": len({
+                (row["category"], row["filename"])
+                for row in rows
+            }),
             "measurements": len(rows),
             "mean_cer": float(np.mean([
                 row["cer"] for row in rows
