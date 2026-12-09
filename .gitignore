@@ -9,3 +9,5 @@ output/
 uploads/
 .DS_Store
 Thumbs.db
+
+data/

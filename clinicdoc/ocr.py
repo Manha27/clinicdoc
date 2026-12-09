@@ -1,9 +1,14 @@
-from pathlib import Path
+
+import os
 from PIL import Image
 import fitz
 import pytesseract
+from pathlib import Path
 
-
+pytesseract.pytesseract.tesseract_cmd = os.getenv(
+    "TESSERACT_CMD",
+    "tesseract"
+)
 SUPPORTED_IMAGES = {".png", ".jpg", ".jpeg", ".tif", ".tiff"}
 
 
