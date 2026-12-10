@@ -351,4 +351,4 @@ It also explores OCR preprocessing and performance evaluation using synthetic do
 
 
 
-**The project is intended for educational and engineering experimentation, not clinical deployment. is this readme okay?**
+**The project is intended for educational and engineering experimentation, not clinical deployment.**
