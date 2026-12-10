@@ -1,6 +1,8 @@
 import argparse
 import json
 from pathlib import Path
+
+from transformers.convert_slow_tokenizers_checkpoints_to_fast import args
 from .classification import classify_keywords, classify_zero_shot
 from .pipeline import process_document
 
@@ -32,6 +34,12 @@ def main() -> None:
         print(rendered)
     elif args.command == "classify":
         fn = classify_zero_shot if args.zero_shot else classify_keywords
+        result = fn(args.text)
+
+        print(json.dumps({
+            "document_type": result[0],
+            "method": result[1]
+        }, indent=2))
         print(json.dumps({"document_type": fn(args.text)[0], "method": fn(args.text)[1]}, indent=2))
     else:
         from evaluation.benchmark import run_benchmark
