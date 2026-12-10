@@ -1,7 +1,7 @@
 
 import os
 from PIL import Image, ImageOps
-import fitz
+import pymupdf as fitz
 import pytesseract
 from pathlib import Path
 
