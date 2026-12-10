@@ -1,4 +1,5 @@
 import re
+from functools import lru_cache
 from .config import settings
 
 
@@ -15,16 +16,22 @@ def classify_keywords(text: str) -> tuple[str, str]:
     return ("referral", "keyword_baseline") if referral_score > insurance_score else ("insurance", "keyword_baseline")
 
 
-def classify_zero_shot(text: str) -> tuple[str, str]:
+@lru_cache(maxsize=1)
+def _zero_shot_classifier():
+    """Load the Hugging Face model once per process; loading it is the slow part."""
     try:
         from transformers import pipeline
     except ImportError as exc:
         raise RuntimeError("Install transformers to use zero-shot classification") from exc
 
-    classifier = pipeline(
+    return pipeline(
         "zero-shot-classification",
         model=settings.hf_zero_shot_model,
     )
+
+
+def classify_zero_shot(text: str) -> tuple[str, str]:
+    classifier = _zero_shot_classifier()
     result = classifier(text[:5000], candidate_labels=["referral document", "insurance document"])
     label = result["labels"][0]
     score = float(result["scores"][0])

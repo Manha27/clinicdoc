@@ -1,4 +1,5 @@
 
+import logging
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -7,6 +8,8 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from .config import settings
 from .pipeline import process_document
 
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="ClinicDoc API",
@@ -49,8 +52,16 @@ async def extract_document(file: UploadFile = File(...), use_llm: bool = False):
 
         return payload
 
-    except Exception as exc:
+    except ValueError as exc:
+        # Unreadable or unsupported content: the client sent something we cannot process.
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        # Missing server-side setup, e.g. GEMINI_API_KEY not configured.
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        # Anything else is our bug, not the client's: do not echo internals back.
+        logger.exception("Document processing failed for %s", file.filename)
+        raise HTTPException(status_code=500, detail="Document processing failed") from exc
 
     finally:
         if temp_path and temp_path.exists():
