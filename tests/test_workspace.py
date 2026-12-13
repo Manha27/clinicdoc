@@ -104,3 +104,46 @@ def test_public_synthetic_review_is_scoped_to_fixture(monkeypatch):
     invalid = client.post("/documents/demo/synthetic_referral_001/review", json=body)
     assert invalid.status_code == 422
     assert client.post("/documents/demo/nonexistent/review", json=body).status_code == 404
+
+
+def test_public_upload_rejects_other_documents(monkeypatch):
+    monkeypatch.setattr(settings, "access_token", None)
+    response = client.post(
+        "/documents/sample-upload",
+        files={"file": ("someone_else.pdf", b"%PDF-1.4 fake", "application/pdf")},
+    )
+    assert response.status_code == 403
+    spoof = client.post(
+        "/documents/sample-upload",
+        files={"file": ("clinicdoc_sample_referral.pdf", b"%PDF-1.4 fake", "application/pdf")},
+    )
+    assert spoof.status_code == 403
+
+
+def test_public_sample_review_requires_known_pdf():
+    body = {
+        "filename": "another_document.pdf",
+        "document_type": "referral",
+        "extraction_method": "regex_baseline",
+        "extracted_fields": {"patient_name": "Example"},
+        "confirmed": True,
+    }
+    response = client.post("/documents/sample-review", json=body)
+    assert response.status_code == 403
+    body["filename"] = "clinicdoc_sample_referral.pdf"
+    good = client.post("/documents/sample-review", json=body)
+    assert good.status_code == 200
+    assert good.json()["review_status"] == "human_reviewed"
+
+
+def test_public_host_uploads_fail_closed_without_token(monkeypatch):
+    from clinicdoc.api import require_staff
+    from fastapi import HTTPException
+    monkeypatch.setattr(settings, "access_token", None)
+    monkeypatch.setenv("RENDER", "true")
+    try:
+        require_staff(None)
+    except HTTPException as exc:
+        assert exc.status_code == 503
+    else:
+        raise AssertionError("Expected uploads to fail closed on public hosting")
