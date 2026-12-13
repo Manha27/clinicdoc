@@ -4,6 +4,7 @@ from PIL import Image, ImageOps
 import pymupdf as fitz
 import pytesseract
 from pathlib import Path
+from .config import settings
 
 pytesseract.pytesseract.tesseract_cmd = os.getenv(
     "TESSERACT_CMD",
@@ -41,6 +42,10 @@ def extract_text(path: str | Path) -> str:
         pages_text: list[str] = []
 
         with fitz.open(path) as pdf:
+            if pdf.page_count > settings.max_pdf_pages:
+                raise ValueError(f"PDF has too many pages (limit: {settings.max_pdf_pages})")
+            if pdf.page_count == 0:
+                raise ValueError("PDF contains no pages")
             for page in pdf:
                 pix = page.get_pixmap(
                     matrix=fitz.Matrix(2, 2),
