@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: clinicdoc
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CLINICDOC_ACCESS_TOKEN
+        sync: false
+      - key: MAX_UPLOAD_MB
+        value: "15"
+      - key: MAX_PDF_PAGES
+        value: "12"
