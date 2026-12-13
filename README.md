@@ -43,6 +43,24 @@ For local inspection, leave `CLINICDOC_ACCESS_TOKEN` unset. Optional Gemini proc
 
 The existing API and CLI remain available. Run `pytest -q` before deployment.
 
+## Hosted workbench and the older Streamlit screen
+
+The maintained staff interface is served by FastAPI at `/`, not by Streamlit. If your browser shows a Streamlit page at `localhost:8501`, that is a separate local app; updating this repository will not modify that page. Start the maintained interface with:
+
+```bash
+python -m uvicorn clinicdoc.api:app --reload --port 8000
+```
+
+Open `http://127.0.0.1:8000/`. The Dockerfile installs Tesseract, and `render.yaml` documents a Render Docker service. The service may be deployed from GitHub on Render with a health check at `/health`.
+
+For a publicly shared recruiter demo, the `/documents/demo/{example_id}` endpoint runs **real baseline extraction on checked-in synthetic fixtures** without document uploads. The public demo also supports human review and JSON export of those fixtures. Do not use the open demo endpoint to submit actual patient data.
+
+**Uploaded files** require the privately configured `CLINICDOC_ACCESS_TOKEN` on public Render hosting. Until configured, uploads are intentionally disabled there. Set it in Render's environment-variable settings yourself, without sending it in chat. The shared token is for demonstration, not an identity-and-access-management solution. No authenticated patient document repository or clinical data storage is provided.
+
+### Different clinic forms
+
+The deterministic baseline recognizes alternate labels such as `Client Name`, `Referrer`, `Department`, `Requested Service`, `Chief Complaint` and `Date Referred`. Unknown `Label: Value` rows are retained as editable `additional_fields`, up to a bounded count. Digital PDFs use their embedded text; scanned pages go through Tesseract OCR. This makes the workflow more flexible, but **cannot guarantee extraction from every clinic's form**. Complex tables, multi-column scans, handwriting and domain-specific details may need model-assisted extraction plus review. Gemini is available only when a valid server-side `GEMINI_API_KEY` is configured.
+
 ## Key Features
 
 - **Document ingestion:** Supports PNG, JPEG, TIFF, and PDF inputs.
