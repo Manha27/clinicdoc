@@ -14,6 +14,35 @@ The project also includes OCR preprocessing experiments and a reproducible evalu
 >
 > ClinicDoc is an experimental prototype, not a medical device or production healthcare system. It is not intended for clinical decision-making, claims adjudication, or unattended document processing. Use synthetic or properly de-identified documents only. All extracted information must be reviewed by an authorized human. Never commit patient information, real medical documents, API keys, or other sensitive data.
 
+## Staff-facing document workbench
+
+Run `uvicorn clinicdoc.api:app --reload` and open **http://127.0.0.1:8000/**. The interface has three sections:
+
+- **Document review:** Upload PNG/JPG/TIFF/PDF/TXT or select a built-in synthetic referral/insurance fixture. The server runs the existing OCR, classifier, and rule-based extraction pipeline (or optional Gemini structured extraction).
+- **Human verification:** Compare extracted values with the OCR transcript, correct missing or misread fields, add reviewer notes, explicitly confirm review, and download a versioned JSON review record. **Nothing is approved automatically.**
+- **How it works / Evaluation:** Inspect the pipeline and the existing 384-document-per-method synthetic OCR benchmark. Displayed benchmark results are recorded measurements, **not live metrics**.
+
+The review workflow is **stateless**: uploaded source bytes are held in a temporary file during processing and deleted afterward; the reviewed JSON is downloaded locally rather than stored in a server-side patient database. There is **no patient account system, individual reviewer identity, persistent audit log, or enterprise security certification**. Do **not** use identifiable patient documents or deploy as a production clinical tool.
+
+### Optional access control for a publicly reachable demo
+
+Set a sufficiently long random `CLINICDOC_ACCESS_TOKEN` environment variable and give authorized reviewers the token separately. The web interface sends it as an `X-Clinicdoc-Token` request header for extraction and review; it is not stored in browser storage. It is a **single shared demo token**, not staff SSO or secure multi-user identity management. Access to the landing page, example fixtures, and public configuration metadata remains open. Never paste the token in a repository or public README.
+
+For local inspection, leave `CLINICDOC_ACCESS_TOKEN` unset. Optional Gemini processing requires a server-side `GEMINI_API_KEY`; the UI disables the Gemini option if no key is configured. The backend validates file extension, rejects empty and oversized uploads, limits the number of PDF pages via `MAX_PDF_PAGES`, and suppresses internal error details in HTTP 500 responses. Additional sandboxing, PDF image/pixel limits, malware scanning, per-user access control, request throttling, and security review would still be required before a real-world deployment.
+
+### API additions
+
+| Route | Purpose |
+| --- | --- |
+| `GET /` | Staff workbench |
+| `GET /documents/config` | Non-secret feature and upload-limit metadata |
+| `GET /documents/examples` | Source-controlled synthetic fixtures |
+| `POST /documents/extract` | OCR, classification, extraction and validation |
+| `POST /documents/review` | Validate human corrections and produce a review record |
+| `GET /health` | Health check |
+
+The existing API and CLI remain available. Run `pytest -q` before deployment.
+
 ## Key Features
 
 - **Document ingestion:** Supports PNG, JPEG, TIFF, and PDF inputs.
@@ -329,7 +358,7 @@ ClinicDoc is intentionally a prototype. Current limitations include:
 - LLM-generated fields may be incorrect or inconsistent despite schema validation.
 - Pydantic validation checks data structure and types; it does not establish clinical correctness.
 - The synthetic evaluation dataset does not represent the diversity of real healthcare documents.
-- The prototype does not include production-grade access control, audit logging, database persistence, or regulatory validation.
+- The prototype has only an optional shared demo token, not production-grade user identity, audit logging, database persistence, or regulatory validation.
 
 Potential future improvements include:
 
@@ -337,7 +366,7 @@ Potential future improvements include:
 - More robust OCR engines and adaptive preprocessing.
 - Larger, properly governed evaluation datasets.
 - Per-field precision, recall, F1, and confidence calibration.
-- Human review interfaces and audit trails.
+- Persistent, authenticated review queues with per-user audit trails.
 - Secure document storage and controlled API access.
 - More extensive latency, reliability, and cost evaluation.
 
