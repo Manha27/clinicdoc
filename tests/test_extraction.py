@@ -55,3 +55,22 @@ def test_missing_value_is_not_fabricated():
     fields = extract_rules("Referral Form\nPatient Name:\nSpecialty:\n")
     assert fields.patient_name is None
     assert fields.referral_specialty is None
+
+
+def test_extra_labeled_fields_are_preserved():
+    text = (
+        "REFERRAL FORM\nPatient Name: Taylor Brooks\n"
+        "Specialty: Neurology\nPriority: Urgent\n"
+        "Preferred Language: Spanish\n"
+    )
+    fields = extract_rules(text)
+    assert fields.patient_name == "Taylor Brooks"
+    assert fields.additional_fields["Priority"] == "Urgent"
+    assert fields.additional_fields["Preferred Language"] == "Spanish"
+
+
+def test_unlabeled_free_text_is_not_guessed_into_fields():
+    fields = extract_rules("Please assess this patient for an unusual condition.")
+    assert fields.patient_name is None
+    assert fields.diagnosis_or_reason is None
+    assert fields.additional_fields == {}
