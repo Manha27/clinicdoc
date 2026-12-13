@@ -4,6 +4,7 @@ Use synthetic/de-identified documents. Set CLINICDOC_ACCESS_TOKEN before exposin
 the processing endpoints to other people; this is not a substitute for enterprise IAM.
 """
 import hmac
+import hashlib
 import json
 import logging
 import os
@@ -118,6 +119,54 @@ def review_demo_document(example_id: str, data: ReviewRequest):
         raise HTTPException(status_code=404, detail="Synthetic example not found")
     if data.filename != example_id + ".txt":
         raise HTTPException(status_code=422, detail="Demo review must match its synthetic source")
+    return {**review_document(data), "demo": True}
+
+
+# SHA-256 fingerprints of the two published, fictional PDF test forms.
+# Guests can only upload these exact byte sequences. All other documents use
+# the authenticated staff endpoint and are blocked on public hosting by default.
+PUBLIC_SAMPLE_PDFS = {
+    "clinicdoc_sample_referral.pdf": (
+        "59ae1bf16ad0075fe3ca29163ffed92462d86020dfff6fb5ca6a458132cf03d7",
+        "referral",
+    ),
+    "clinicdoc_sample_insurance.pdf": (
+        "d5138eecb8bdc0b4e5d1a7d60976d0d2966643fd3c7c66a4bf8db59aa7fe8907",
+        "insurance",
+    ),
+}
+
+
+@app.post("/documents/sample-upload")
+async def extract_sample_upload(file: UploadFile = File(...)):
+    """Unauthenticated ONLY for exact published fictional PDF fixtures."""
+    name = Path(file.filename or "").name
+    content = await file.read(1_000_000)
+    await file.close()
+    known = PUBLIC_SAMPLE_PDFS.get(name)
+    if not known or hashlib.sha256(content).hexdigest() != known[0]:
+        raise HTTPException(
+            status_code=403,
+            detail="Public uploads are limited to the two downloadable ClinicDoc test PDFs. Ask the owner for staff access to process a different document.",
+        )
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / name
+        path.write_bytes(content)
+        try:
+            result = process_document(path, use_llm=False)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    payload = result.model_dump()
+    payload["filename"] = name
+    payload["public_sample"] = known[1]
+    return payload
+
+
+@app.post("/documents/sample-review")
+def review_public_sample(data: ReviewRequest):
+    """Export-only review of a named public fixture; no server-side storage."""
+    if data.filename not in PUBLIC_SAMPLE_PDFS:
+        raise HTTPException(status_code=403, detail="Only public test PDFs can use this endpoint")
     return {**review_document(data), "demo": True}
 
 
