@@ -186,6 +186,10 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+### Optional zero-shot classifier
+
+The default install is deliberately lightweight. To use the optional Hugging Face zero-shot classifier from the CLI, install its additional dependencies with `pip install "transformers>=4.40" "torch>=2.2"`. The web workbench uses the keyword-based classifier; the optional Gemini mode needs a configured API key.
+
 ### Install Tesseract OCR
 
 **Windows:** Install Tesseract OCR and add its installation directory to the system PATH.
