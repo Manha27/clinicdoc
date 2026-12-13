@@ -21,7 +21,7 @@ ClinicDoc provides one focused review page. Run `python -m uvicorn clinicdoc.api
 The workflow is **choose document → extract → inspect → correct → export**:
 
 - **Public examples:** Click **Referral form** or **Insurance form** to run a source-controlled fictional record through the actual rule-based extraction pipeline without an access key.
-- **Document upload:** Staff can upload PNG, JPEG, TIFF, PDF or TXT when the service permits it. The public Render service requires staff authorization for arbitrary uploads.
+- **Document upload:** Visitors can upload supported PNG, JPEG, TIFF, PDF or TXT files without a key. Uploaded files are processed temporarily and not archived; the hosted demo is not appropriate for identifiable patient information.
 - **Human review:** Compare extracted values with source text, correct recognized and clinic-specific fields, add review notes, explicitly confirm verification, then download a versioned structured JSON record.
 
 OCR benchmarks and the technical pipeline are documented in this repository under `evaluation/` and `docs/`, rather than appearing as dashboard tabs. The primary interface deliberately avoids developer-facing metadata such as regex strategy and processing latency.
@@ -32,13 +32,13 @@ The review workflow is **stateless**: uploaded source bytes are kept in a tempor
 
 **https://clinicdoc-mq7h.onrender.com**
 
-Open the page and click one of the example buttons. The publicly accessible example workflow requires no credentials. Production-style arbitrary document processing remains limited until an authorized staff key is configured on the server.
+Open the page and choose an example or upload any supported document within the configured limits. No access key is required for baseline OCR and extraction. Use fictional or de-identified data only.
 
-### Optional access control for a publicly reachable demo
+### Upload and processing safeguards
 
-Set a sufficiently long random `CLINICDOC_ACCESS_TOKEN` environment variable and give authorized reviewers the token separately. The web interface sends it as an `X-Clinicdoc-Token` request header for extraction and review; it is not stored in browser storage. It is a **single shared demo token**, not staff SSO or secure multi-user identity management. Access to the landing page, example fixtures, and public configuration metadata remains open. Never paste the token in a repository or public README.
+The public demo intentionally permits arbitrary supported document uploads **without authentication**. Files are subject to upload-size and PDF-page limits, processed in temporary storage, and removed after the request. It does not have per-user authentication, request throttling, malware scanning, encrypted document storage or a clinical compliance audit. **Do not submit real identifiable patient data.** Hosting an open OCR service may also attract abuse or consume hosting resources.
 
-For local inspection, leave `CLINICDOC_ACCESS_TOKEN` unset. Optional Gemini processing requires a server-side `GEMINI_API_KEY`; Gemini is an optional API capability for configured staff processing; the public UI uses the deterministic extraction path. The backend validates file extension, rejects empty and oversized uploads, limits the number of PDF pages via `MAX_PDF_PAGES`, and suppresses internal error details in HTTP 500 responses. Additional sandboxing, PDF image/pixel limits, malware scanning, per-user access control, request throttling, and security review would still be required before a real-world deployment.
+The backend's optional Gemini extraction can incur model usage fees and remains restricted to clients passing `CLINICDOC_ACCESS_TOKEN` through the API. The public web interface uses deterministic extraction and does not display a model or token control.
 
 ### API additions
 
@@ -65,7 +65,7 @@ Open `http://127.0.0.1:8000/`. The Dockerfile installs Tesseract, and `render.ya
 
 For a publicly shared recruiter demo, the `/documents/demo/{example_id}` endpoint runs **real baseline extraction on checked-in synthetic fixtures** without document uploads. The public demo also supports human review and JSON export of those fixtures. Do not use the open demo endpoint to submit actual patient data.
 
-**Uploaded files** require the privately configured `CLINICDOC_ACCESS_TOKEN` on public Render hosting. Until configured, uploads are intentionally disabled there. Set it in Render's environment-variable settings yourself, without sending it in chat. The shared token is for demonstration, not an identity-and-access-management solution. No authenticated patient document repository or clinical data storage is provided.
+**Supported document uploads are public** and require no token for baseline processing. The optional `CLINICDOC_ACCESS_TOKEN` is reserved for enabling model-assisted API extraction; it does not turn the open document endpoint into an authenticated patient record system. No clinical data repository or long-term document storage is provided.
 
 ### Different clinic forms
 
