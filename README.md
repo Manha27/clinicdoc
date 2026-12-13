@@ -16,19 +16,29 @@ The project also includes OCR preprocessing experiments and a reproducible evalu
 
 ## Staff-facing document workbench
 
-Run `uvicorn clinicdoc.api:app --reload` and open **http://127.0.0.1:8000/**. The interface has three sections:
+ClinicDoc provides one focused review page. Run `python -m uvicorn clinicdoc.api:app --reload --port 8000` and open **http://127.0.0.1:8000/**.
 
-- **Document review:** Upload PNG/JPG/TIFF/PDF/TXT or select a built-in synthetic referral/insurance fixture. The server runs the existing OCR, classifier, and rule-based extraction pipeline (or optional Gemini structured extraction).
-- **Human verification:** Compare extracted values with the OCR transcript, correct missing or misread fields, add reviewer notes, explicitly confirm review, and download a versioned JSON review record. **Nothing is approved automatically.**
-- **How it works / Evaluation:** Inspect the pipeline and the existing 384-document-per-method synthetic OCR benchmark. Displayed benchmark results are recorded measurements, **not live metrics**.
+The workflow is **choose document → extract → inspect → correct → export**:
 
-The review workflow is **stateless**: uploaded source bytes are held in a temporary file during processing and deleted afterward; the reviewed JSON is downloaded locally rather than stored in a server-side patient database. There is **no patient account system, individual reviewer identity, persistent audit log, or enterprise security certification**. Do **not** use identifiable patient documents or deploy as a production clinical tool.
+- **Public examples:** Click **Referral form** or **Insurance form** to run a source-controlled fictional record through the actual rule-based extraction pipeline without an access key.
+- **Document upload:** Staff can upload PNG, JPEG, TIFF, PDF or TXT when the service permits it. The public Render service requires staff authorization for arbitrary uploads.
+- **Human review:** Compare extracted values with source text, correct recognized and clinic-specific fields, add review notes, explicitly confirm verification, then download a versioned structured JSON record.
+
+OCR benchmarks and the technical pipeline are documented in this repository under `evaluation/` and `docs/`, rather than appearing as dashboard tabs. The primary interface deliberately avoids developer-facing metadata such as regex strategy and processing latency.
+
+The review workflow is **stateless**: uploaded source bytes are kept in a temporary file during processing and deleted afterwards; the reviewed JSON is downloaded locally instead of stored in a server-side patient database. There is **no patient account system, individual reviewer identity, persistent audit log, or enterprise security certification**. Use synthetic or properly de-identified data only.
+
+### Public demo
+
+**https://clinicdoc-mq7h.onrender.com**
+
+Open the page and click one of the example buttons. The publicly accessible example workflow requires no credentials. Production-style arbitrary document processing remains limited until an authorized staff key is configured on the server.
 
 ### Optional access control for a publicly reachable demo
 
 Set a sufficiently long random `CLINICDOC_ACCESS_TOKEN` environment variable and give authorized reviewers the token separately. The web interface sends it as an `X-Clinicdoc-Token` request header for extraction and review; it is not stored in browser storage. It is a **single shared demo token**, not staff SSO or secure multi-user identity management. Access to the landing page, example fixtures, and public configuration metadata remains open. Never paste the token in a repository or public README.
 
-For local inspection, leave `CLINICDOC_ACCESS_TOKEN` unset. Optional Gemini processing requires a server-side `GEMINI_API_KEY`; the UI disables the Gemini option if no key is configured. The backend validates file extension, rejects empty and oversized uploads, limits the number of PDF pages via `MAX_PDF_PAGES`, and suppresses internal error details in HTTP 500 responses. Additional sandboxing, PDF image/pixel limits, malware scanning, per-user access control, request throttling, and security review would still be required before a real-world deployment.
+For local inspection, leave `CLINICDOC_ACCESS_TOKEN` unset. Optional Gemini processing requires a server-side `GEMINI_API_KEY`; Gemini is an optional API capability for configured staff processing; the public UI uses the deterministic extraction path. The backend validates file extension, rejects empty and oversized uploads, limits the number of PDF pages via `MAX_PDF_PAGES`, and suppresses internal error details in HTTP 500 responses. Additional sandboxing, PDF image/pixel limits, malware scanning, per-user access control, request throttling, and security review would still be required before a real-world deployment.
 
 ### API additions
 
