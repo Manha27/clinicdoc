@@ -32,20 +32,23 @@ def test_synthetic_examples_are_available():
     assert "Patient Name:" in examples[0]["text"]
 
 
-def test_staff_access_gate(monkeypatch):
-    monkeypatch.setattr(settings, "access_token", "test-secret")
-    no_token = client.post(
+def test_public_document_upload_without_token(monkeypatch):
+    monkeypatch.setattr(settings, "access_token", "private-llm-key")
+    response = client.post(
         "/documents/extract",
-        files={"file": ("sample.txt", b"Patient Name: Alex Morgan", "text/plain")},
+        files={"file": ("custom-referral.txt", b"Client Name: Alex Morgan\\nDepartment: Neurology", "text/plain")},
     )
-    assert no_token.status_code == 401
-    valid = client.post(
-        "/documents/extract",
-        headers={"X-Clinicdoc-Token": "test-secret"},
-        files={"file": ("sample.txt", b"Patient Name: Alex Morgan", "text/plain")},
+    assert response.status_code == 200
+    assert response.json()["extracted_fields"]["patient_name"] == "Alex Morgan"
+
+
+def test_llm_processing_still_requires_staff_key(monkeypatch):
+    monkeypatch.setattr(settings, "access_token", "private-llm-key")
+    response = client.post(
+        "/documents/extract?use_llm=true",
+        files={"file": ("custom-referral.txt", b"Client Name: Alex Morgan", "text/plain")},
     )
-    assert valid.status_code == 200
-    assert valid.json()["extracted_fields"]["patient_name"] == "Alex Morgan"
+    assert response.status_code == 403
 
 
 def test_review_requires_explicit_confirmation(monkeypatch):
@@ -120,30 +123,15 @@ def test_public_upload_rejects_other_documents(monkeypatch):
     assert spoof.status_code == 403
 
 
-def test_public_sample_review_requires_known_pdf():
-    body = {
-        "filename": "another_document.pdf",
+
+def test_arbitrary_review_record_does_not_require_key(monkeypatch):
+    monkeypatch.setattr(settings, "access_token", "private-llm-key")
+    response = client.post("/documents/review", json={
+        "filename": "different-specialty.txt",
         "document_type": "referral",
         "extraction_method": "regex_baseline",
-        "extracted_fields": {"patient_name": "Example"},
-        "confirmed": True,
-    }
-    response = client.post("/documents/sample-review", json=body)
-    assert response.status_code == 403
-    body["filename"] = "clinicdoc_sample_referral.pdf"
-    good = client.post("/documents/sample-review", json=body)
-    assert good.status_code == 200
-    assert good.json()["review_status"] == "human_reviewed"
-
-
-def test_public_host_uploads_fail_closed_without_token(monkeypatch):
-    from clinicdoc.api import require_staff
-    from fastapi import HTTPException
-    monkeypatch.setattr(settings, "access_token", None)
-    monkeypatch.setenv("RENDER", "true")
-    try:
-        require_staff(None)
-    except HTTPException as exc:
-        assert exc.status_code == 503
-    else:
-        raise AssertionError("Expected uploads to fail closed on public hosting")
+        "extracted_fields": {"patient_name": "Alex Morgan"},
+        "confirmed": True
+    })
+    assert response.status_code == 200
+    assert response.json()["review_status"] == "human_reviewed"
