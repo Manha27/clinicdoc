@@ -6,6 +6,7 @@ the processing endpoints to other people; this is not a substitute for enterpris
 import hmac
 import json
 import logging
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
@@ -42,9 +43,14 @@ async def privacy_headers(request, call_next):
 
 def require_staff(x_clinicdoc_token: str | None = Header(default=None)) -> None:
     """Simple opt-in shared access gate for demos, not per-user authentication."""
-    if settings.access_token and not hmac.compare_digest(
-        x_clinicdoc_token or "", settings.access_token
-    ):
+    if not settings.access_token:
+        if os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_URL"):
+            raise HTTPException(
+                status_code=503,
+                detail="Staff uploads are disabled on the public demo until CLINICDOC_ACCESS_TOKEN is configured.",
+            )
+        return
+    if not hmac.compare_digest(x_clinicdoc_token or "", settings.access_token):
         raise HTTPException(status_code=401, detail="Invalid staff access token")
 
 
