@@ -78,3 +78,29 @@ def test_upload_empty_and_oversized(monkeypatch):
     monkeypatch.setattr(settings, "max_upload_mb", 0)
     huge = client.post("/documents/extract", files={"file": ("large.txt", b"x", "text/plain")})
     assert huge.status_code == 413
+
+
+def test_public_synthetic_demo_extracts_without_staff_token(monkeypatch):
+    monkeypatch.setattr(settings, "access_token", "configured-private-token")
+    response = client.post("/documents/demo/synthetic_referral_001")
+    assert response.status_code == 200
+    assert response.json()["extracted_fields"]["patient_name"] == "Alex Morgan"
+    assert response.json()["document_type"] == "referral"
+
+
+def test_public_synthetic_review_is_scoped_to_fixture(monkeypatch):
+    monkeypatch.setattr(settings, "access_token", "configured-private-token")
+    body = {
+        "filename": "synthetic_referral_001.txt",
+        "document_type": "referral",
+        "extraction_method": "regex_baseline",
+        "extracted_fields": {"patient_name": "Alex Morgan"},
+        "confirmed": True,
+    }
+    ok = client.post("/documents/demo/synthetic_referral_001/review", json=body)
+    assert ok.status_code == 200
+    assert ok.json()["demo"] is True
+    body["filename"] = "anything.txt"
+    invalid = client.post("/documents/demo/synthetic_referral_001/review", json=body)
+    assert invalid.status_code == 422
+    assert client.post("/documents/demo/nonexistent/review", json=body).status_code == 404
