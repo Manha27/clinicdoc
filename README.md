@@ -1,415 +1,164 @@
-# ClinicDoc — Healthcare Document OCR & Structured Information Extraction
+# ClinicDoc
 
-ClinicDoc is an educational, human-in-the-loop document-processing prototype that converts scanned healthcare referral and insurance documents into structured, machine-readable data.
+**Healthcare document OCR, structured extraction, and human review**
 
+[Live document-review workspace](https://clinicdoc-mq7h.onrender.com) · [API documentation](https://clinicdoc-mq7h.onrender.com/docs) · [OCR evaluation results](evaluation/results/ocr_end_to_end_summary.json)
 
+ClinicDoc converts uploaded referral and insurance forms into editable structured records. It combines Tesseract OCR, keyword-based document classification, deterministic field extraction, Pydantic validation, and a human review step before JSON export. An optional, authenticated Gemini extraction path is available through the API and CLI.
 
-The pipeline combines **OCR, document classification, rule-based extraction, optional LLM-assisted extraction, and schema validation** to demonstrate how unstructured healthcare documents can be processed through a modular AI-assisted workflow.
+This is a **software demonstration using synthetic or de-identified documents**, not a medical device, clinical decision system, or production patient-records platform. The public site accepts uploaded files without authentication; **do not upload identifiable patient information**.
 
-
-
-The project also includes OCR preprocessing experiments and a reproducible evaluation framework to examine recognition quality and processing performance.
-
-> **Safety and scope**
->
-> ClinicDoc is an experimental prototype, not a medical device or production healthcare system. It is not intended for clinical decision-making, claims adjudication, or unattended document processing. Use synthetic or properly de-identified documents only. All extracted information must be reviewed by an authorized human. Never commit patient information, real medical documents, API keys, or other sensitive data.
-
-## Staff-facing document workbench
-
-ClinicDoc provides one focused review page. Run `python -m uvicorn clinicdoc.api:app --reload --port 8000` and open **http://127.0.0.1:8000/**.
-
-The workflow is **choose document → extract → inspect → correct → export**:
-
-- **Public examples:** Click **Referral form** or **Insurance form** to run a source-controlled fictional record through the actual rule-based extraction pipeline without an access key.
-- **Document upload:** Visitors can upload supported PNG, JPEG, TIFF, PDF or TXT files without a key. Uploaded files are processed temporarily and not archived; the hosted demo is not appropriate for identifiable patient information.
-- **Human review:** Compare extracted values with source text, correct recognized and clinic-specific fields, add review notes, explicitly confirm verification, then download a versioned structured JSON record.
-
-OCR benchmarks and the technical pipeline are documented in this repository under `evaluation/` and `docs/`, rather than appearing as dashboard tabs. The primary interface deliberately avoids developer-facing metadata such as regex strategy and processing latency.
-
-The review workflow is **stateless**: uploaded source bytes are kept in a temporary file during processing and deleted afterwards; the reviewed JSON is downloaded locally instead of stored in a server-side patient database. There is **no patient account system, individual reviewer identity, persistent audit log, or enterprise security certification**. Use synthetic or properly de-identified data only.
-
-### Public demo
+## Try the live demo
 
 **https://clinicdoc-mq7h.onrender.com**
 
-Open the page and choose an example or upload any supported document within the configured limits. No access key is required for baseline OCR and extraction. Use fictional or de-identified data only.
+1. Upload a PNG, JPEG, TIFF, PDF or TXT document (maximum 15 MB by default; PDFs are limited to 12 pages by default).
+2. Select **Extract document**. The default public workflow runs local OCR and rule-based extraction, without sending content to an external LLM.
+3. Inspect **Review fields** and **Extracted text**, correct any errors, and supply optional review notes.
+4. Confirm that the values have been reviewed, then export the structured JSON file.
 
-### Upload and processing safeguards
+There are **no sample buttons, Pipeline or Benchmarks tabs, access-key input, or model-selection controls** in the current web interface. Research results are available in the repository instead.
 
-The public demo intentionally permits arbitrary supported document uploads **without authentication**. Files are subject to upload-size and PDF-page limits, processed in temporary storage, and removed after the request. It does not have per-user authentication, request throttling, malware scanning, encrypted document storage or a clinical compliance audit. **Do not submit real identifiable patient data.** Hosting an open OCR service may also attract abuse or consume hosting resources.
+The extraction schema covers patient name, date of birth, member/policy ID, referring provider, referral specialty, referral date and diagnosis/referral reason. Alternate field labels are recognized where possible; other clearly labeled values can appear under editable `additional_fields`. Missing or unclear information is left for review rather than invented.
 
-The backend's optional Gemini extraction can incur model usage fees and remains restricted to clients passing `CLINICDOC_ACCESS_TOKEN` through the API. The public web interface uses deterministic extraction and does not display a model or token control.
+**Important:** This is not a universal referral-form reader. Scanned or handwritten documents, tables, multi-column layouts and unfamiliar labels may produce missing or incorrect values. All outputs require human verification.
 
-### API additions
+## How it works
 
-| Route | Purpose |
+```text
+Uploaded document (PDF / image / TXT)
+              |
+     File and size checks
+              |
+   PDF text layer or Tesseract OCR
+              |
+     Keyword classification
+              |
+ Rule-based field extraction
+              |
+    Pydantic schema validation
+              |
+ Editable staff review + source text
+              |
+    Reviewed JSON download
+```
+
+- **PDF processing:** PyMuPDF extracts native text from digital PDFs. Pages without adequate text are rendered and passed through Tesseract.
+- **Image processing:** Tesseract reads supported image formats. Original and grayscale preprocessing can be compared experimentally.
+- **Extraction:** The baseline uses explicit label patterns and does not infer undocumented fields. Optional Gemini JSON-schema extraction is available separately.
+- **Review/export:** Staff edit the extracted fields, compare with OCR text and explicitly confirm review. Exports contain the edited fields, review notes, warnings and a timestamp.
+- **Storage:** Files are written to temporary storage for processing and removed after the request. ClinicDoc does not provide permanent document storage, user accounts or a review database.
+
+### Core stack
+
+| Area | Technology |
 | --- | --- |
-| `GET /` | Staff workbench |
-| `GET /documents/config` | Non-secret feature and upload-limit metadata |
-| `GET /documents/examples` | Source-controlled synthetic fixtures |
-| `POST /documents/extract` | OCR, classification, extraction and validation |
-| `POST /documents/review` | Validate human corrections and produce a review record |
-| `GET /health` | Health check |
+| Backend / UI | Python 3.11, FastAPI, HTML, CSS, JavaScript |
+| OCR | Tesseract, pytesseract, Pillow |
+| PDF text and rendering | PyMuPDF |
+| Extraction and validation | Python regular expressions, Pydantic |
+| Optional model extraction | Google Gemini API |
+| Optional zero-shot classifier | Hugging Face Transformers |
+| Testing and deployment | Pytest, GitHub Actions, Docker, Render |
 
-The existing API and CLI remain available. Run `pytest -q` before deployment.
+OpenCV and NumPy are needed for certain **offline preprocessing experiments**, not for the default hosted API.
 
-## Hosted workbench and the older Streamlit screen
+## Local development
 
-The maintained staff interface is served by FastAPI at `/`, not by Streamlit. If your browser shows a Streamlit page at `localhost:8501`, that is a separate local app; updating this repository will not modify that page. Start the maintained interface with:
+Install Python 3.11, Git and Tesseract OCR. Ensure `tesseract --version` works from the command line.
 
 ```bash
+git clone https://github.com/Manha27/clinicdoc.git
+cd clinicdoc
+python -m venv .venv
+```
+
+Activate the environment: `.venv\\Scripts\\Activate.ps1` in PowerShell or `source .venv/bin/activate` on macOS/Linux. Then:
+
+```bash
+pip install -r requirements.txt
 python -m uvicorn clinicdoc.api:app --reload --port 8000
 ```
 
-Open `http://127.0.0.1:8000/`. The Dockerfile installs Tesseract, and `render.yaml` documents a Render Docker service. The service may be deployed from GitHub on Render with a health check at `/health`.
+Open `http://127.0.0.1:8000/` for the workbench or `http://127.0.0.1:8000/docs` for the API. Unlike the older standalone Streamlit screenshot, the maintained web application runs through FastAPI on port 8000.
 
-For a publicly shared recruiter demo, the `/documents/demo/{example_id}` endpoint runs **real baseline extraction on checked-in synthetic fixtures** without document uploads. The public demo also supports human review and JSON export of those fixtures. Do not use the open demo endpoint to submit actual patient data.
+For an optional local configuration, copy `.env.example` to `.env`. The default web flow does not require API keys. To enable optional Gemini processing through the API/CLI, configure `GEMINI_API_KEY`; a model-assisted **public API** request additionally requires `CLINICDOC_ACCESS_TOKEN` sent via `X-Clinicdoc-Token`. The HTML interface does not expose that control. The optional zero-shot classifier requires additional packages:
 
-**Supported document uploads are public** and require no token for baseline processing. The optional `CLINICDOC_ACCESS_TOKEN` is reserved for enabling model-assisted API extraction; it does not turn the open document endpoint into an authenticated patient record system. No clinical data repository or long-term document storage is provided.
-
-### Different clinic forms
-
-The deterministic baseline recognizes alternate labels such as `Client Name`, `Referrer`, `Department`, `Requested Service`, `Chief Complaint` and `Date Referred`. Unknown `Label: Value` rows are retained as editable `additional_fields`, up to a bounded count. Digital PDFs use their embedded text; scanned pages go through Tesseract OCR. This makes the workflow more flexible, but **cannot guarantee extraction from every clinic's form**. Complex tables, multi-column scans, handwriting and domain-specific details may need model-assisted extraction plus review. Gemini is available only when a valid server-side `GEMINI_API_KEY` is configured.
-
-## Key Features
-
-- **Document ingestion:** Supports PNG, JPEG, TIFF, and PDF inputs.
-- **OCR extraction:** Uses locally executed Tesseract OCR to convert scanned documents into text.
-- **Image preprocessing:** Includes configurable preprocessing strategies, including grayscale conversion, to investigate OCR quality and execution time.
-- **Document classification:** Provides an explainable keyword-based baseline, with optional Hugging Face zero-shot classification.
-- **Structured field extraction:** Extracts selected referral and insurance fields using deterministic patterns and rules.
-- **LLM-assisted extraction:** Supports optional Gemini-based structured extraction.
-- **Schema validation:** Uses Pydantic models to validate extracted fields and maintain structured outputs.
-- **Human-in-the-loop workflow:** Records validation information and review requirements rather than treating extracted values as automatically reliable.
-- **API and CLI:** Exposes document-processing functionality through FastAPI and a command-line interface.
-- **Evaluation:** Includes synthetic functional tests, OCR quality experiments, and end-to-end performance measurements.
-
-## System Architecture
-```
-              Scanned Document
-                (Image / PDF)
-                      |
-                      v
-             File Validation
-                      |
-                      v
-              PDF Rendering
-             (when required)
-                      |
-                      v
-               OCR Pipeline
-             (Tesseract OCR)
-                      |
-                      v
-                 OCR Text
-                      |
-          +-----------+-----------+
-          |                       |
-          v                       v
-   Keyword Classifier       Optional Hugging
-                            Face Zero-Shot
-          |
-          v
-   Rule-Based Extraction
-          |
-          +------ Optional Gemini Extraction
-          |
-          v
-     Pydantic Validation
-          |
-          v
-   Structured JSON Output
-          |
-          v
-   Validation / Review Flag
+```bash
+pip install "transformers>=4.40" "torch>=2.2"
 ```
 
-## Technology Stack
+### CLI
 
-| Component        | Technologies                                   |
-| ---------------- | ---------------------------------------------- |
-| Language         | Python                                         |
-| OCR              | Tesseract, pytesseract                         |
-| Image processing | OpenCV, Pillow                                 |
-| PDF processing   | PyMuPDF                                        |
-| Classification   | Rule-based keywords, Hugging Face Transformers |
-| LLM extraction   | Google Gemini API                              |
-| Data validation  | Pydantic                                       |
-| Backend API      | FastAPI                                        |
-| Testing          | Pytest                                         |
-| Evaluation       | Custom OCR and extraction benchmarks           |
-
-## OCR Evaluation and Experiments
-
-ClinicDoc includes experiments to examine the effect of image preprocessing on OCR quality and execution time.
-
-
-
-The evaluation work distinguishes between two types of measurements:
-
-1. **OCR preprocessing experiments:** Compare recognition performance across preprocessing strategies and document categories.
-2. **End-to-end OCR benchmark:** Measures the execution time of `clinicdoc.ocr.extract_text()`, including image loading, preprocessing, Tesseract execution, and output handling.
-
-The latest end-to-end benchmark used the synthetic ClinOCR-Bench dataset:
-
-| Metric              | Original   | Grayscale  |
-| ------------------- | ---------- | ---------- |
-| Documents evaluated | 384        | 384        |
-| Measurements        | 768        | 768        |
-| Mean CER            | 0.4543     | 0.4499     |
-| Mean WER            | 0.5705     | 0.5678     |
-| Mean latency        | 752.66 ms  | 698.15 ms  |
-| Median latency      | 697.69 ms  | 655.41 ms  |
-| P95 latency         | 1387.17 ms | 1303.42 ms |
-
-**Experimental observations:**
-
-- Grayscale preprocessing produced a modest improvement in aggregate character and word error rates.
-- Mean execution time decreased by approximately 7.2% compared with the original preprocessing method.
-- Median and P95 latency also decreased in this benchmark.
-- The results represent aggregate measurements; they do not imply that grayscale improves every individual document.
-
-**Benchmark configuration:**
-
-- 384 synthetic documents per method.
-- 64 documents in each of six categories.
-- One warm-up run per method.
-- Two measured repetitions per document per method.
-- 1,536 successful measurements across both methods.
-- No missing ground-truth pairs or failed evaluations.
-
-These results are experimental measurements on a synthetic benchmark, not evidence of clinical-grade OCR accuracy.
-
-## Installation
-
-### Requirements
-
-- Python 3.10+
-- Tesseract OCR installed and accessible through `PATH`
-- Git
-- Gemini API key only if optional LLM extraction is required
-
-### Clone the repository
-```
-git clone https://github.com/Manha27/clinicdoc.git
-cd clinicdoc
-```
-
-### Create and activate a virtual environment
-
-**Windows PowerShell:**
-```
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-```
-
-**macOS / Linux:**
-```
-python -m venv .venv
-source .venv/bin/activate
-```
-
-### Install dependencies
-```
-pip install -r requirements.txt
-```
-
-### Optional zero-shot classifier
-
-The default install is deliberately lightweight. To use the optional Hugging Face zero-shot classifier from the CLI, install its additional dependencies with `pip install "transformers>=4.40" "torch>=2.2"`. The web workbench uses the keyword-based classifier; the optional Gemini mode needs a configured API key.
-
-### Install Tesseract OCR
-
-**Windows:** Install Tesseract OCR and add its installation directory to the system PATH.
-
-
-
-**Ubuntu / Debian:**
-```
-sudo apt-get update
-sudo apt-get install -y tesseract-ocr
-```
-
-**macOS:**
-```
-brew install tesseract
-```
-
-Verify the installation:
-```
-tesseract --version
-python -c "import pytesseract; print(pytesseract.get_tesseract_version())"
-```
-
-## Configuration
-
-Create a local environment file:
-```
-cp .env.example .env
-```
-
-Add your Gemini API key only if you intend to use LLM-assisted extraction:
-```
-GEMINI_API_KEY=your_api_key_here
-```
-
-Keep `.env` private and never commit API credentials.
-
-## Usage
-
-### 1. Process a document using the CLI
-```
-python -m clinicdoc.cli process path/to/document.png --output output/result.json
-```
-
-Supported image and PDF formats include PNG, JPEG, TIFF, and PDF.
-
-
-
-For a synthetic text fixture, OCR is bypassed and the text is passed directly to the classification and extraction pipeline:
-```
+```bash
 python -m clinicdoc.cli process samples/synthetic_referral.txt --output output/referral.json
-```
-
-### 2. Run the FastAPI application
-```
-uvicorn clinicdoc.api:app --reload
-```
-
-Open the interactive API documentation:
-```
-http://127.0.0.1:8000/docs
-```
-
-Use `POST /documents/extract` to submit a supported document for processing.
-
-### 3. Enable optional Gemini extraction
-
-Configure `GEMINI_API_KEY` in `.env`, then run:
-```
-python -m clinicdoc.cli process path/to/document.png --use-llm
-```
-
-### 4. Experiment with zero-shot classification
-```
+python -m clinicdoc.cli process path/to/referral.pdf --output output/referral.json
 python -m clinicdoc.cli classify --text "Referral to cardiology for evaluation"
-```
-
-The optional Hugging Face model may download model files on its first run and require additional RAM and network access. The default classification path uses the lightweight keyword-based baseline.
-
-## Testing and Evaluation
-
-Run the test suite:
-```
-pytest -q
-```
-
-Run the built-in extraction benchmark:
-```
 python -m clinicdoc.cli benchmark
 ```
 
-The built-in functional benchmark uses a small synthetic gold dataset to evaluate document classification, field extraction, and processing latency.
+For authenticated/locally configured Gemini processing, add `--use-llm` to the `process` command. Do not commit secrets or documents containing patient identifiers.
 
+## API
 
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /` | Single-page document review workspace |
+| `GET /health` | Service health |
+| `GET /documents/config` | Public upload settings and supported file extensions |
+| `POST /documents/extract` | Public, bounded OCR and baseline extraction; optional authenticated LLM mode |
+| `POST /documents/review` | Validate staff-edited fields and return reviewed JSON; no persistence |
 
-The separate OCR experiments evaluate preprocessing strategies and end-to-end OCR execution performance.
+The API rejects unsupported extensions, empty files and uploads exceeding the configured size. Scanned PDFs have a page-count limit. Unexpected processing failures are returned without internal exception details.
 
+## Evaluation
 
+The repository includes a tiny synthetic functional benchmark and separate OCR experiments. The recorded **end-to-end OCR experiment** on the synthetic ClinOCR-Bench dataset compared original versus grayscale preprocessing:
 
-These evaluations serve as reproducible software experiments, not as evidence of real-world clinical accuracy.
+| Metric | Original | Grayscale |
+| --- | ---: | ---: |
+| Documents evaluated per method | 384 | 384 |
+| Measured repetitions per method | 768 | 768 |
+| Mean character error rate (CER) | 0.4543 | 0.4499 |
+| Mean word error rate (WER) | 0.5705 | 0.5678 |
+| Mean extraction latency | 752.66 ms | 698.15 ms |
 
+Grayscale lowered mean latency by about **7.2%** in this recorded setup, with a modest reduction in aggregate error rates. **These error rates are substantial and do not establish accuracy on real clinic documents.** Dataset composition and preprocessing make the results unsuitable for general clinical claims. See [the raw summary](evaluation/results/ocr_end_to_end_summary.json), [experimental code](evaluation/ocr_end_to_end_experiment.py), and [design notes](docs/DESIGN.md).
 
+To reproduce OCR experiments you need the separate ClinOCR-Bench data under `data/ClinOCR-Bench/`, which is **not included** in this repository. Certain experimental scripts additionally require `numpy` and `opencv-python`; install those only for offline evaluation. The checked-in `evaluation/results/` directory retains the recorded outputs.
 
-A more comprehensive evaluation would require:
+Run the automated software tests:
 
-- A representative, permissioned, de-identified dataset.
-- A documented and consistent annotation guideline.
-- Patient-level or source-level data separation.
-- Human-adjudicated ground truth.
-- Per-field precision, recall, and F1.
-- OCR character error rate (CER) and word error rate (WER).
-- Latency, failure-rate, and cost measurements.
+```bash
+python -m pytest -q
+```
 
-## Project Structure
+GitHub Actions runs these tests on push and pull request.
+
+## Repository layout
 
 ```text
 clinicdoc/
 ├── clinicdoc/
-│   ├── __init__.py
-│   ├── api.py
-│   ├── classification.py
-│   ├── cli.py
-│   ├── config.py
-│   ├── extraction.py
-│   ├── llm.py
-│   ├── models.py
-│   ├── ocr.py
-│   └── pipeline.py
-│
-├── docs/
-│   └── DESIGN.md
-│
+│   ├── api.py, cli.py, config.py
+│   ├── ocr.py, classification.py, extraction.py, llm.py
+│   ├── models.py, pipeline.py
+│   └── static/index.html
 ├── evaluation/
-│   ├── __init__.py
-│   ├── benchmark.py
-│   ├── gold_samples.json
-│   ├── ocr_benchmark.py
-│   ├── ocr_end_to_end_experiment.py
-│   ├── ocr_preprocessing_experiment.py
-│   └── results/
-│       ├── ocr_end_to_end_results.csv
-│       ├── ocr_end_to_end_summary.json
-│       ├── ocr_preprocessing_results.csv
-│       ├── ocr_preprocessing_summary.json
-│       ├── ocr_results.csv
-│       └── ocr_summary.json
-│
-├── samples/
-│   └── synthetic_referral.txt
-│
+│   ├── benchmark.py, gold_samples.json
+│   ├── ocr_*_experiment.py, ocr_benchmark.py
+│   └── results/                 # recorded benchmark outputs
 ├── tests/
-│   ├── test_api.py
-│   ├── test_classification.py
-│   ├── test_extraction.py
-│   └── test_ocr.py
-│
-├── .env.example
-├── .gitignore
+├── docs/DESIGN.md
+├── samples/synthetic_referral.txt
 ├── Dockerfile
-├── README.md
-└── requirements.txt
+├── render.yaml
+├── requirements.txt
+└── .github/workflows/ci.yml
 ```
 
-## Limitations and Future Work
+## Scope and limitations
 
-ClinicDoc is intentionally a prototype. Current limitations include:
+The Render deployment is publicly accessible and deliberately **does not authenticate baseline uploads or review requests**. It is a portfolio demonstration, not a secure clinical operations service. There is no user-specific audit trail, retention policy, malware scanning, per-user rate limiting, or compliance certification. Arbitrary public uploads can consume infrastructure resources; deployed capacity and operational costs should be monitored.
 
-- Rule-based classification and extraction may fail on unfamiliar layouts, inconsistent formatting, or OCR errors.
-- The optional zero-shot model is generic and is not specifically trained for healthcare documents.
-- LLM-generated fields may be incorrect or inconsistent despite schema validation.
-- Pydantic validation checks data structure and types; it does not establish clinical correctness.
-- The synthetic evaluation dataset does not represent the diversity of real healthcare documents.
-- The prototype has only an optional shared demo token, not production-grade user identity, audit logging, database persistence, or regulatory validation.
-
-Potential future improvements include:
-
-- Layout-aware document understanding and transformer-based extraction.
-- More robust OCR engines and adaptive preprocessing.
-- Larger, properly governed evaluation datasets.
-- Per-field precision, recall, F1, and confidence calibration.
-- Persistent, authenticated review queues with per-user audit trails.
-- Secure document storage and controlled API access.
-- More extensive latency, reliability, and cost evaluation.
-
-## Project Description
-
-ClinicDoc demonstrates an end-to-end approach to healthcare document processing by combining OCR, document classification, structured information extraction, schema validation, and human review.
-
-
-
-It also explores OCR preprocessing and performance evaluation using synthetic document datasets.
-
-
-
-**The project is intended for educational and engineering experimentation, not clinical deployment.**
+Only upload synthetic or properly de-identified documents. Any operational clinical use would require strong authentication and authorization, secure patient-data handling, document retention controls, audit logging, security testing, and extensive real-world extraction validation.
