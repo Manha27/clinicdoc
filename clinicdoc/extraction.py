@@ -133,7 +133,7 @@ def extract_rules(text: str) -> ExtractedFields:
     # inspectable without pretending that they belong to the fixed schema.
     additional: dict[str, str] = {}
     for raw in lines:
-        match = re.match(r"^\\s*([A-Za-z][A-Za-z /()\\-]{2,48})\\s*[:：|]\\s*(\\S.*?)\\s*$", raw)
+        match = re.match(r"^\s*([A-Za-z][A-Za-z /()\-]{2,48})\s*[:：|]\s*(\S.*?)\s*$", raw)
         if not match:
             continue
         label = " ".join(match.group(1).split())
