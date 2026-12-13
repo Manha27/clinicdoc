@@ -1,13 +1,12 @@
-"""ClinicDoc's stateless, human-review-first API.
+"""Stateless OCR, extraction and human-reviewed JSON export API.
 
-Use synthetic/de-identified documents. Set CLINICDOC_ACCESS_TOKEN before exposing
-the processing endpoints to other people; this is not a substitute for enterprise IAM.
+Public baseline uploads are intentionally unauthenticated. Do not send patient PHI.
+Optional paid-model calls require a configured shared access token.
 """
-import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from tempfile import NamedTemporaryFile, TemporaryDirectory
+from tempfile import NamedTemporaryFile
 
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -63,49 +62,9 @@ def health():
 def configuration():
     return {
         "max_upload_mb": settings.max_upload_mb,
-        "llm_available": bool(settings.gemini_api_key),
-        "access_required": False,
-        "uploads_enabled": True,
         "accepted_types": sorted(SUPPORTED),
         "stateless": True,
     }
-
-
-@app.get("/documents/examples")
-def synthetic_examples():
-    """Source-controlled fixtures; answers are always computed by the pipeline."""
-    fixtures = json.loads((ROOT / "evaluation" / "gold_samples.json").read_text(encoding="utf-8"))
-    return [
-        {"id": sample["id"], "label": sample["id"].replace("_", " ").title(), "text": sample["text"]}
-        for sample in fixtures
-    ]
-
-
-@app.post("/documents/demo/{example_id}")
-def extract_demo_example(example_id: str):
-    """Run a known, synthetic fixture through the real pipeline; no uploaded PHI."""
-    fixtures = json.loads((ROOT / "evaluation" / "gold_samples.json").read_text(encoding="utf-8"))
-    sample = next((s for s in fixtures if s["id"] == example_id), None)
-    if sample is None:
-        raise HTTPException(status_code=404, detail="Synthetic example not found")
-    with TemporaryDirectory() as workdir:
-        path = Path(workdir) / (sample["id"] + ".txt")
-        path.write_text(sample["text"], encoding="utf-8")
-        result = process_document(path, use_llm=False)
-    payload = result.model_dump()
-    payload["filename"] = sample["id"] + ".txt"
-    return payload
-
-
-@app.post("/documents/demo/{example_id}/review")
-def review_demo_document(example_id: str, data: ReviewRequest):
-    """Allow review/export of the fixed synthetic example without staff credentials."""
-    fixtures = json.loads((ROOT / "evaluation" / "gold_samples.json").read_text(encoding="utf-8"))
-    if not any(s["id"] == example_id for s in fixtures):
-        raise HTTPException(status_code=404, detail="Synthetic example not found")
-    if data.filename != example_id + ".txt":
-        raise HTTPException(status_code=422, detail="Demo review must match its synthetic source")
-    return {**review_document(data), "demo": True}
 
 
 @app.post("/documents/extract")
