@@ -29,16 +29,15 @@ label{font-size:12px;font-weight:700;display:block;margin-bottom:6px}.input,text
 <section id="extractView">
 <div class="heading"><div><div class="eyebrow">Document intake</div><h1>Document review</h1><p>Turn referral and insurance documents into structured records you can verify and export.</p></div></div>
 <div class="workspace">
-<section class="panel"><div class="panel-head"><div><h2>Document intake</h2><p>Upload or choose a synthetic sample</p></div></div><div class="panel-body">
+<section class="panel"><div class="panel-head"><div><h2>Document intake</h2><p>Upload a referral or insurance form</p></div></div><div class="panel-body">
 <p class="privacy-line">Use synthetic or de-identified documents. Review every extracted field before exporting.</p>
 <div class="field"><label for="file">Upload a document</label><div id="drop" class="drop"><strong>Choose or drop a document</strong><span>PNG · JPEG · TIFF · PDF · TXT</span><input id="file" type="file" accept=".png,.jpg,.jpeg,.tif,.tiff,.pdf,.txt" aria-label="Choose a document"></div><div class="field-hint" id="fileInfo">Maximum size is configured by the server.</div></div>
-<div class="divider"></div><div class="field"><label for="sample">Or open a synthetic example</label><select id="sample"><option value="">Select an example</option></select></div>
 <details id="accessDetails" class="access-details" hidden><summary>Staff upload access</summary><p class="field-hint">Your own uploads require authorization on the hosted demo. The key is sent only with the request; it is not saved in browser storage.</p><div class="field"><label for="token">Access key</label><input class="input" id="token" type="password" autocomplete="off" placeholder="Enter the key provided by the project owner"></div></details>
 <div class="buttons"><button class="button full" id="process" type="button">Extract document</button></div><div id="uploadStatus" class="status-line" aria-live="polite"></div>
 <div class="divider"></div><div class="steps"><div class="step"><span class="num">1</span><div><strong>Extract</strong><p>Read the supplied text with Tesseract OCR or the plain-text fixture.</p></div></div><div class="step"><span class="num">2</span><div><strong>Validate</strong><p>Classify, extract and flag missing fields.</p></div></div><div class="step"><span class="num">3</span><div><strong>Review</strong><p>Staff verify every value before exporting JSON.</p></div></div></div>
 </div></section>
 <section class="panel"><div class="panel-head"><div><h2>Structured extraction</h2><p>Editable fields · source transcript</p></div><span class="chip gray" id="resultState">Awaiting document</span></div>
-<div id="emptyResult" class="empty"><div class="symbol">▤</div><strong>No document processed yet</strong><p>Upload a synthetic document or select a sample to see classified content, extracted fields and OCR evidence.</p></div>
+<div id="emptyResult" class="empty"><div class="symbol">▤</div><strong>No document processed yet</strong><p>Upload one of the provided sample PDFs to see extracted fields and document text.</p></div>
 <div id="result" class="panel-body" hidden>
 <p id="resultMeta" class="result-summary"></p><div id="warnings" class="review-warning" hidden></div>
 <div class="tabs"><button class="tab active" data-tab="fields">Review fields</button><button class="tab" data-tab="ocr">Extracted text</button></div>
@@ -50,17 +49,18 @@ label{font-size:12px;font-weight:700;display:block;margin-bottom:6px}.input,text
 'use strict';
 const el=id=>document.getElementById(id);
 const fieldsList=[['patient_name','Patient name'],['date_of_birth','Date of birth'],['member_id','Member / policy ID'],['provider_name','Referring provider'],['referral_specialty','Referral specialty'],['referral_date','Referral date'],['diagnosis_or_reason','Diagnosis / referral reason']];
-let lastResult=null,fixtureFile=null,examples=[],config=null,toastTimer=null;
+let lastResult=null,config=null,toastTimer=null;
 function showToast(message){const n=el('toast');n.textContent=message;n.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.hidden=true,4200)}
 function status(id,message,error=false){const n=el(id);n.textContent=message;n.classList.toggle('error',error)}
 async function request(path,options={}){const token=el('token').value.trim();const headers={...(options.headers||{})};if(token)headers['X-Clinicdoc-Token']=token;const response=await fetch(path,{...options,headers,cache:'no-store'});const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Request failed ('+response.status+').');return data}
 function chooseTab(tab){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));el('fieldsTab').hidden=tab!=='fields';el('ocrTab').hidden=tab!=='ocr'}
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>chooseTab(b.dataset.tab)));
 function resetResult(){lastResult=null;el('result').hidden=true;el('emptyResult').hidden=false;el('resultState').textContent='Awaiting document';el('resultState').className='chip gray';el('exportStatus').textContent=''}
-function selectFile(file){if(!file)return;resetResult();fixtureFile=null;el('sample').value='';el('fileInfo').textContent=file.name+' · '+(file.size/1024).toFixed(1)+' KB';if(config?.access_required)el('accessDetails').open=true;}
+function selectFile(file){if(!file)return;resetResult();el('fileInfo').textContent=file.name+' · '+(file.size/1024).toFixed(1)+' KB';if(config?.access_required&&!isPublicSample(file))el('accessDetails').open=true;}
 el('file').addEventListener('change',e=>selectFile(e.target.files[0]));
 const drop=el('drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')});drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');const file=e.dataTransfer.files[0];if(file){const dt=new DataTransfer();dt.items.add(file);el('file').files=dt.files;selectFile(file)}});
-el('sample').addEventListener('change',e=>{resetResult();const chosen=examples.find(x=>x.id===e.target.value);fixtureFile=chosen?new File([chosen.text],chosen.id+'.txt',{type:'text/plain'}):null;if(fixtureFile){el('file').value='';el('fileInfo').textContent='Synthetic example: '+chosen.label}});
+const publicFiles=['clinicdoc_sample_referral.pdf','clinicdoc_sample_insurance.pdf'];
+function isPublicSample(file){return !!file&&publicFiles.includes(file.name)}
 function renderResult(result){lastResult=result;el('emptyResult').hidden=true;el('result').hidden=false;el('resultState').textContent='Review required';el('resultState').className='chip';el('confirm').checked=false;el('notes').value='';el('exportStatus').textContent='';el('resultMeta').textContent='Reviewing '+result.filename+' · '+(result.document_type==='unknown'?'Document type not determined':result.document_type[0].toUpperCase()+result.document_type.slice(1)+' document');
 const warnings=el('warnings');const missing=(result.validation_warnings||[]);warnings.hidden=missing.length===0;warnings.textContent=missing.length?missing.length+' validation notice(s): '+missing.join('; '):'';
 const oldCustom=document.querySelector('.custom-fields');if(oldCustom)oldCustom.remove();const box=el('fields');box.replaceChildren();fieldsList.forEach(([key,label])=>{const wrap=document.createElement('div');wrap.className='field';const lab=document.createElement('label');lab.htmlFor='field_'+key;lab.textContent=label;const input=document.createElement('input');input.className='input';input.id='field_'+key;input.name=key;input.value=result.extracted_fields[key]||'';input.maxLength=1200;input.autocomplete='off';input.placeholder='Not found — review';wrap.append(lab,input);box.append(wrap)});
@@ -77,9 +77,31 @@ if(Object.keys(additional).length){
 } else {const old=document.querySelector('.custom-fields');if(old)old.remove();}
 
 el('ocrText').textContent=result.ocr_text||'No OCR text recovered.';chooseTab('fields')}
-el('process').addEventListener('click',async()=>{const file=fixtureFile||el('file').files[0];if(!file){status('uploadStatus','Choose a document or synthetic example first.',true);return}if(config&&file.size>config.max_upload_mb*1024*1024){status('uploadStatus','File exceeds upload size limit.',true);return}if(!fixtureFile&&config?.access_required&&!el('token').value.trim()){el('accessDetails').open=true;status('uploadStatus','For uploaded files, enter the staff access key. Synthetic examples do not need one.',true);return}const b=el('process');b.disabled=true;b.textContent='Processing…';status('uploadStatus','Extracting and validating…');try{const body=new FormData();body.append('file',file,file.name);const demoId=el('sample').value;const token=el('token').value.trim();const result=(demoId&&!token)?await request('/documents/demo/'+encodeURIComponent(demoId),{method:'POST'}):await request('/documents/extract',{method:'POST',body});renderResult(result);status('uploadStatus','Extraction complete. Review fields before exporting.')}catch(err){resetResult();status('uploadStatus',err.message+'. Check the file, access token and selected processing mode.',true);showToast(err.message)}finally{b.disabled=false;b.textContent='Extract document'}});
-el('reviewForm').addEventListener('submit',async e=>{e.preventDefault();if(!lastResult)return;if(!el('confirm').checked){status('exportStatus','Confirm that you have reviewed the source document.',true);return}const fields={};fieldsList.forEach(([key])=>{fields[key]=el('field_'+key).value.trim()||null});fields.additional_fields={};document.querySelectorAll('[data-extra-key]').forEach(input=>{if(input.value.trim())fields.additional_fields[input.dataset.extraKey]=input.value.trim()});const payload={filename:lastResult.filename,document_type:lastResult.document_type,extraction_method:lastResult.extraction_method,extracted_fields:fields,review_notes:el('notes').value.trim(),confirmed:true};const b=el('export');b.disabled=true;status('exportStatus','Validating reviewed fields…');try{const demoId=el('sample').value;const useDemo=Boolean(demoId&&!el('token').value.trim()&&lastResult.filename===demoId+'.txt');const endpoint=useDemo?'/documents/demo/'+encodeURIComponent(demoId)+'/review':'/documents/review';const reviewed=await request(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const blob=new Blob([JSON.stringify(reviewed,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='clinicdoc-reviewed-'+Date.now()+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);el('resultState').textContent='Reviewed';status('exportStatus','Review validated. JSON downloaded to your device.');showToast('Reviewed document exported.')}catch(err){status('exportStatus',err.message,true)}finally{b.disabled=false}});
-async function init(){try{const [cfg,ex]=await Promise.all([request('/documents/config'),request('/documents/examples')]);config=cfg;examples=ex;el('fileInfo').textContent='Maximum '+cfg.max_upload_mb+' MB · PDF up to server-configured page limit';ex.forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.label;el('sample').append(o)});if(cfg.access_required){el('accessDetails').hidden=false;status('uploadStatus','Try a synthetic example without credentials. Your own file uploads require staff authorization.');}}catch(err){status('uploadStatus','Could not load service configuration: '+err.message,true)}}
+el('process').addEventListener('click',async()=>{
+ const file=el('file').files[0];
+ if(!file){status('uploadStatus','Choose a PDF or image to begin.',true);return}
+ if(config&&file.size>config.max_upload_mb*1024*1024){status('uploadStatus','File exceeds upload size limit.',true);return}
+ if(!isPublicSample(file)&&!el('token').value.trim()&&config?.access_required){
+   el('accessDetails').hidden=false;el('accessDetails').open=true;
+   status('uploadStatus','For other documents, enter the staff access key. The two provided sample PDFs can be uploaded without one.',true);return
+ }
+ const b=el('process');b.disabled=true;b.textContent='Processing…';status('uploadStatus','Reading and extracting document…');
+ try{
+  const body=new FormData();body.append('file',file,file.name);
+  const result=await request(isPublicSample(file)?'/documents/sample-upload':'/documents/extract',{method:'POST',body});
+  renderResult(result);status('uploadStatus','Extraction complete. Review the results before exporting.');
+ }catch(err){resetResult();status('uploadStatus',err.message,true);showToast(err.message)}
+ finally{b.disabled=false;b.textContent='Extract document'}
+});
+el('reviewForm').addEventListener('submit',async e=>{e.preventDefault();if(!lastResult)return;if(!el('confirm').checked){status('exportStatus','Confirm that you have reviewed the source document.',true);return}const fields={};fieldsList.forEach(([key])=>{fields[key]=el('field_'+key).value.trim()||null});fields.additional_fields={};document.querySelectorAll('[data-extra-key]').forEach(input=>{if(input.value.trim())fields.additional_fields[input.dataset.extraKey]=input.value.trim()});const payload={filename:lastResult.filename,document_type:lastResult.document_type,extraction_method:lastResult.extraction_method,extracted_fields:fields,review_notes:el('notes').value.trim(),confirmed:true};const b=el('export');b.disabled=true;status('exportStatus','Validating reviewed fields…');try{const endpoint=lastResult.public_sample?'/documents/sample-review':'/documents/review';const reviewed=await request(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const blob=new Blob([JSON.stringify(reviewed,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='clinicdoc-reviewed-'+Date.now()+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);el('resultState').textContent='Reviewed';status('exportStatus','Review validated. JSON downloaded to your device.');showToast('Reviewed document exported.')}catch(err){status('exportStatus',err.message,true)}finally{b.disabled=false}});
+async function init(){
+ try{
+  const cfg=await request('/documents/config');config=cfg;
+  el('fileInfo').textContent='Maximum '+cfg.max_upload_mb+' MB · PNG, JPEG, TIFF, PDF or TXT';
+  if(cfg.access_required){el('accessDetails').hidden=false;status('uploadStatus','Try either supplied sample PDF, or enter staff access for other documents.')}
+  else if(!cfg.uploads_enabled){el('accessDetails').hidden=true;status('uploadStatus','Only the supplied sample PDFs are enabled for public uploads. Other files require staff setup.')}
+ }catch(err){status('uploadStatus','Could not load service configuration: '+err.message,true)}
+}
 init();
 </script>
 </body></html>
