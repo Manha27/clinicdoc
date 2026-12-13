@@ -104,6 +104,17 @@ def extract_demo_example(example_id: str):
     return payload
 
 
+@app.post("/documents/demo/{example_id}/review")
+def review_demo_document(example_id: str, data: ReviewRequest):
+    """Allow review/export of the fixed synthetic example without staff credentials."""
+    fixtures = json.loads((ROOT / "evaluation" / "gold_samples.json").read_text(encoding="utf-8"))
+    if not any(s["id"] == example_id for s in fixtures):
+        raise HTTPException(status_code=404, detail="Synthetic example not found")
+    if data.filename != example_id + ".txt":
+        raise HTTPException(status_code=422, detail="Demo review must match its synthetic source")
+    return {**review_document(data), "demo": True}
+
+
 @app.post("/documents/extract", dependencies=[Depends(require_staff)])
 async def extract_document(file: UploadFile = File(...), use_llm: bool = False):
     suffix = Path(file.filename or "").suffix.lower()
