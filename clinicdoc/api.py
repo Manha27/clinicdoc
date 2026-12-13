@@ -80,6 +80,7 @@ def configuration():
         "max_upload_mb": settings.max_upload_mb,
         "llm_available": bool(settings.gemini_api_key),
         "access_required": bool(settings.access_token),
+        "uploads_enabled": bool(settings.access_token) or not bool(os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_URL")),
         "accepted_types": sorted(SUPPORTED),
         "stateless": True,
     }
