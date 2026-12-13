@@ -128,11 +128,11 @@ def review_demo_document(example_id: str, data: ReviewRequest):
 # the authenticated staff endpoint and are blocked on public hosting by default.
 PUBLIC_SAMPLE_PDFS = {
     "clinicdoc_sample_referral.pdf": (
-        "59ae1bf16ad0075fe3ca29163ffed92462d86020dfff6fb5ca6a458132cf03d7",
+        "b6ccab44e56781bcb484c847777f7a2dc5b04c269c49cf2700b93b8212267b19",
         "referral",
     ),
     "clinicdoc_sample_insurance.pdf": (
-        "d5138eecb8bdc0b4e5d1a7d60976d0d2966643fd3c7c66a4bf8db59aa7fe8907",
+        "9d40eb97a1fdd687f62b8e2ea5331b2a03c395a19a3e1cd5875c347db417fc2a",
         "insurance",
     ),
 }
