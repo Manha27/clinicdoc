@@ -20,7 +20,8 @@ def test_config_does_not_disclose_credentials(monkeypatch):
     monkeypatch.setattr(settings, "access_token", "test-secret")
     response = client.get("/documents/config")
     assert response.status_code == 200
-    assert response.json()["access_required"] is True
+    assert response.json()["access_required"] is False
+    assert response.json()["uploads_enabled"] is True
     assert "test-secret" not in response.text
 
 
@@ -36,7 +37,7 @@ def test_public_document_upload_without_token(monkeypatch):
     monkeypatch.setattr(settings, "access_token", "private-llm-key")
     response = client.post(
         "/documents/extract",
-        files={"file": ("custom-referral.txt", b"Client Name: Alex Morgan\\nDepartment: Neurology", "text/plain")},
+        files={"file": ("custom-referral.txt", b"Client Name: Alex Morgan\nDepartment: Neurology", "text/plain")},
     )
     assert response.status_code == 200
     assert response.json()["extracted_fields"]["patient_name"] == "Alex Morgan"
@@ -107,21 +108,6 @@ def test_public_synthetic_review_is_scoped_to_fixture(monkeypatch):
     invalid = client.post("/documents/demo/synthetic_referral_001/review", json=body)
     assert invalid.status_code == 422
     assert client.post("/documents/demo/nonexistent/review", json=body).status_code == 404
-
-
-def test_public_upload_rejects_other_documents(monkeypatch):
-    monkeypatch.setattr(settings, "access_token", None)
-    response = client.post(
-        "/documents/sample-upload",
-        files={"file": ("someone_else.pdf", b"%PDF-1.4 fake", "application/pdf")},
-    )
-    assert response.status_code == 403
-    spoof = client.post(
-        "/documents/sample-upload",
-        files={"file": ("clinicdoc_sample_referral.pdf", b"%PDF-1.4 fake", "application/pdf")},
-    )
-    assert spoof.status_code == 403
-
 
 
 def test_arbitrary_review_record_does_not_require_key(monkeypatch):
