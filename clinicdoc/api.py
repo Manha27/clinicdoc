@@ -3,17 +3,15 @@
 Use synthetic/de-identified documents. Set CLINICDOC_ACCESS_TOKEN before exposing
 the processing endpoints to other people; this is not a substitute for enterprise IAM.
 """
-import hmac
-import hashlib
 import json
 import logging
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from .config import settings
@@ -42,19 +40,6 @@ async def privacy_headers(request, call_next):
     return response
 
 
-def require_staff(x_clinicdoc_token: str | None = Header(default=None)) -> None:
-    """Simple opt-in shared access gate for demos, not per-user authentication."""
-    if not settings.access_token:
-        if os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_URL"):
-            raise HTTPException(
-                status_code=503,
-                detail="Staff uploads are disabled on the public demo until CLINICDOC_ACCESS_TOKEN is configured.",
-            )
-        return
-    if not hmac.compare_digest(x_clinicdoc_token or "", settings.access_token):
-        raise HTTPException(status_code=401, detail="Invalid staff access token")
-
-
 class ReviewRequest(BaseModel):
     filename: str = Field(min_length=1, max_length=255)
     document_type: DocumentType
@@ -79,8 +64,8 @@ def configuration():
     return {
         "max_upload_mb": settings.max_upload_mb,
         "llm_available": bool(settings.gemini_api_key),
-        "access_required": bool(settings.access_token),
-        "uploads_enabled": bool(settings.access_token) or not bool(os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_URL")),
+        "access_required": False,
+        "uploads_enabled": True,
         "accepted_types": sorted(SUPPORTED),
         "stateless": True,
     }
@@ -123,56 +108,20 @@ def review_demo_document(example_id: str, data: ReviewRequest):
     return {**review_document(data), "demo": True}
 
 
-# SHA-256 fingerprints of the two published, fictional PDF test forms.
-# Guests can only upload these exact byte sequences. All other documents use
-# the authenticated staff endpoint and are blocked on public hosting by default.
-PUBLIC_SAMPLE_PDFS = {
-    "clinicdoc_sample_referral.pdf": (
-        "b6ccab44e56781bcb484c847777f7a2dc5b04c269c49cf2700b93b8212267b19",
-        "referral",
-    ),
-    "clinicdoc_sample_insurance.pdf": (
-        "9d40eb97a1fdd687f62b8e2ea5331b2a03c395a19a3e1cd5875c347db417fc2a",
-        "insurance",
-    ),
-}
-
-
-@app.post("/documents/sample-upload")
-async def extract_sample_upload(file: UploadFile = File(...)):
-    """Unauthenticated ONLY for exact published fictional PDF fixtures."""
-    name = Path(file.filename or "").name
-    content = await file.read(1_000_000)
-    await file.close()
-    known = PUBLIC_SAMPLE_PDFS.get(name)
-    if not known or hashlib.sha256(content).hexdigest() != known[0]:
-        raise HTTPException(
-            status_code=403,
-            detail="Public uploads are limited to the two downloadable ClinicDoc test PDFs. Ask the owner for staff access to process a different document.",
-        )
-    with TemporaryDirectory() as folder:
-        path = Path(folder) / name
-        path.write_bytes(content)
-        try:
-            result = process_document(path, use_llm=False)
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-    payload = result.model_dump()
-    payload["filename"] = name
-    payload["public_sample"] = known[1]
-    return payload
-
-
-@app.post("/documents/sample-review")
-def review_public_sample(data: ReviewRequest):
-    """Export-only review of a named public fixture; no server-side storage."""
-    if data.filename not in PUBLIC_SAMPLE_PDFS:
-        raise HTTPException(status_code=403, detail="Only public test PDFs can use this endpoint")
-    return {**review_document(data), "demo": True}
-
-
-@app.post("/documents/extract", dependencies=[Depends(require_staff)])
-async def extract_document(file: UploadFile = File(...), use_llm: bool = False):
+@app.post("/documents/extract")
+async def extract_document(
+    file: UploadFile = File(...),
+    use_llm: bool = False,
+    x_clinicdoc_token: str | None = Header(default=None),
+):
+    # Public uploads always use the local baseline to avoid unbounded
+    # third-party model spending. Model-assisted extraction remains staff-only.
+    if use_llm:
+        import hmac
+        if not settings.access_token or not hmac.compare_digest(
+            x_clinicdoc_token or "", settings.access_token
+        ):
+            raise HTTPException(403, "Model-assisted extraction requires staff authorization")
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in SUPPORTED:
         raise HTTPException(status_code=415, detail="Unsupported format. Use PNG, JPG, TIFF, PDF or TXT.")
@@ -191,7 +140,7 @@ async def extract_document(file: UploadFile = File(...), use_llm: bool = False):
             temp.write(content)
             temp_path = Path(temp.name)
 
-        result = process_document(temp_path, use_llm=use_llm)
+        result = await run_in_threadpool(process_document, temp_path, use_llm=use_llm)
         payload = result.model_dump()
         payload["filename"] = Path(file.filename or "uploaded-document").name
         return payload
@@ -209,7 +158,7 @@ async def extract_document(file: UploadFile = File(...), use_llm: bool = False):
         await file.close()
 
 
-@app.post("/documents/review", dependencies=[Depends(require_staff)])
+@app.post("/documents/review")
 def review_document(data: ReviewRequest):
     """Validate human edits; return a portable record, never store it server-side."""
     if not data.confirmed:
