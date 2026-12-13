@@ -49,9 +49,12 @@ def test_missing_llm_key_returns_503(monkeypatch):
         raise RuntimeError("GEMINI_API_KEY is not configured")
 
     monkeypatch.setattr("clinicdoc.api.process_document", no_key)
+    from clinicdoc.config import settings
+    monkeypatch.setattr(settings, "access_token", "test-access-token")
     response = client.post(
         "/documents/extract",
         files={"file": ("fixture.txt", b"Patient Name: A", "text/plain")},
         params={"use_llm": "true"},
+        headers={"X-Clinicdoc-Token": "test-access-token"},
     )
     assert response.status_code == 503
