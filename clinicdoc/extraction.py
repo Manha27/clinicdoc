@@ -129,6 +129,23 @@ def extract_rules(text: str) -> ExtractedFields:
                 if value:
                     values[field] = value
                 break
+    # Preserve unknown, clearly labelled fields so different specialties remain
+    # inspectable without pretending that they belong to the fixed schema.
+    additional: dict[str, str] = {}
+    for raw in lines:
+        match = re.match(r"^\\s*([A-Za-z][A-Za-z /()\\-]{2,48})\\s*[:：|]\\s*(\\S.*?)\\s*$", raw)
+        if not match:
+            continue
+        label = " ".join(match.group(1).split())
+        value = match.group(2).strip()
+        if _field_for(label) or len(value) > 280 or len(label) > 48:
+            continue
+        normalized = _normalize_label(label)
+        if normalized in {"notes", "instructions", "referral form", "insurance form"}:
+            continue
+        if len(additional) < 20 and label not in additional:
+            additional[label] = value
+    values["additional_fields"] = additional
     return ExtractedFields(**values)
 
 
