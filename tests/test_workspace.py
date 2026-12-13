@@ -1,0 +1,80 @@
+import json
+
+from fastapi.testclient import TestClient
+
+from clinicdoc.api import app
+from clinicdoc.config import settings
+
+client = TestClient(app)
+
+
+def test_workspace_renders():
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "ClinicDoc" in response.text
+    assert "reviewForm" in response.text
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_config_does_not_disclose_credentials(monkeypatch):
+    monkeypatch.setattr(settings, "access_token", "test-secret")
+    response = client.get("/documents/config")
+    assert response.status_code == 200
+    assert response.json()["access_required"] is True
+    assert "test-secret" not in response.text
+
+
+def test_synthetic_examples_are_available():
+    response = client.get("/documents/examples")
+    assert response.status_code == 200
+    examples = response.json()
+    assert len(examples) >= 2
+    assert "Patient Name:" in examples[0]["text"]
+
+
+def test_staff_access_gate(monkeypatch):
+    monkeypatch.setattr(settings, "access_token", "test-secret")
+    no_token = client.post(
+        "/documents/extract",
+        files={"file": ("sample.txt", b"Patient Name: Alex Morgan", "text/plain")},
+    )
+    assert no_token.status_code == 401
+    valid = client.post(
+        "/documents/extract",
+        headers={"X-Clinicdoc-Token": "test-secret"},
+        files={"file": ("sample.txt", b"Patient Name: Alex Morgan", "text/plain")},
+    )
+    assert valid.status_code == 200
+    assert valid.json()["extracted_fields"]["patient_name"] == "Alex Morgan"
+
+
+def test_review_requires_explicit_confirmation(monkeypatch):
+    monkeypatch.setattr(settings, "access_token", None)
+    body = {
+        "filename": "../referral.txt",
+        "document_type": "referral",
+        "extraction_method": "regex_baseline",
+        "extracted_fields": {"patient_name": "Alex Morgan", "member_id": None},
+        "confirmed": False,
+    }
+    rejected = client.post("/documents/review", json=body)
+    assert rejected.status_code == 422
+    body["confirmed"] = True
+    body["review_notes"] = "Verified against synthetic example."
+    reviewed = client.post("/documents/review", json=body)
+    assert reviewed.status_code == 200
+    data = reviewed.json()
+    assert data["review_status"] == "human_reviewed"
+    assert data["filename"] == "referral.txt"
+    assert data["extracted_fields"]["patient_name"] == "Alex Morgan"
+    assert "Field not found: member_id" in data["validation_warnings"]
+    assert "reviewed_at" in data
+
+
+def test_upload_empty_and_oversized(monkeypatch):
+    monkeypatch.setattr(settings, "access_token", None)
+    empty = client.post("/documents/extract", files={"file": ("empty.txt", b"", "text/plain")})
+    assert empty.status_code == 422
+    monkeypatch.setattr(settings, "max_upload_mb", 0)
+    huge = client.post("/documents/extract", files={"file": ("large.txt", b"x", "text/plain")})
+    assert huge.status_code == 413
