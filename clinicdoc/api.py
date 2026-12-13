@@ -8,7 +8,7 @@ import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -86,6 +86,22 @@ def synthetic_examples():
         {"id": sample["id"], "label": sample["id"].replace("_", " ").title(), "text": sample["text"]}
         for sample in fixtures
     ]
+
+
+@app.post("/documents/demo/{example_id}")
+def extract_demo_example(example_id: str):
+    """Run a known, synthetic fixture through the real pipeline; no uploaded PHI."""
+    fixtures = json.loads((ROOT / "evaluation" / "gold_samples.json").read_text(encoding="utf-8"))
+    sample = next((s for s in fixtures if s["id"] == example_id), None)
+    if sample is None:
+        raise HTTPException(status_code=404, detail="Synthetic example not found")
+    with TemporaryDirectory() as workdir:
+        path = Path(workdir) / (sample["id"] + ".txt")
+        path.write_text(sample["text"], encoding="utf-8")
+        result = process_document(path, use_llm=False)
+    payload = result.model_dump()
+    payload["filename"] = sample["id"] + ".txt"
+    return payload
 
 
 @app.post("/documents/extract", dependencies=[Depends(require_staff)])
