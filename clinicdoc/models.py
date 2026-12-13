@@ -15,6 +15,8 @@ class ExtractedFields(BaseModel):
     referral_specialty: str | None = None
     referral_date: str | None = None
     diagnosis_or_reason: str | None = None
+    # Preserve unfamiliar labelled form fields for review rather than silently dropping them.
+    additional_fields: dict[str, str] = Field(default_factory=dict)
 
 
 class DocumentResult(BaseModel):
