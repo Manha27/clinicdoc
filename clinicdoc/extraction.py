@@ -132,12 +132,21 @@ def extract_rules(text: str) -> ExtractedFields:
     # Preserve unknown, clearly labelled fields so different specialties remain
     # inspectable without pretending that they belong to the fixed schema.
     additional: dict[str, str] = {}
-    for raw in lines:
-        match = re.match(r"^\s*([A-Za-z][A-Za-z /()\-]{2,48})\s*[:：|]\s*(\S.*?)\s*$", raw)
+    for index, raw in enumerate(lines):
+        match = re.match(r"^\s*([A-Za-z][A-Za-z /()\-]{2,48})\s*[:：|]\s*(.*?)\s*$", raw)
         if not match:
             continue
         label = " ".join(match.group(1).split())
         value = match.group(2).strip()
+        if not value:
+            for subsequent in lines[index + 1:index + 3]:
+                candidate = subsequent.strip()
+                if not candidate:
+                    continue
+                if candidate.endswith(":") or _field_for(candidate.rstrip(":")):
+                    break
+                value = candidate
+                break
         if _field_for(label) or len(value) > 280 or len(label) > 48:
             continue
         normalized = _normalize_label(label)
