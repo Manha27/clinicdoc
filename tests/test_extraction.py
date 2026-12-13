@@ -74,3 +74,9 @@ def test_unlabeled_free_text_is_not_guessed_into_fields():
     assert fields.patient_name is None
     assert fields.diagnosis_or_reason is None
     assert fields.additional_fields == {}
+
+
+def test_blank_custom_label_does_not_create_empty_field():
+    fields = extract_rules("Patient Name: Jamie Lee\nUnspecified Condition:\n")
+    assert fields.patient_name == "Jamie Lee"
+    assert "Unspecified Condition" not in fields.additional_fields
