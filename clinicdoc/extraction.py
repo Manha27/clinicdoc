@@ -147,7 +147,7 @@ def extract_rules(text: str) -> ExtractedFields:
                     break
                 value = candidate
                 break
-        if _field_for(label) or len(value) > 280 or len(label) > 48:
+        if not value or _field_for(label) or len(value) > 280 or len(label) > 48:
             continue
         normalized = _normalize_label(label)
         if normalized in {"notes", "instructions", "referral form", "insurance form"}:
