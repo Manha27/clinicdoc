@@ -5,8 +5,8 @@ from .config import settings
 
 def classify_keywords(text: str) -> tuple[str, str]:
     normalized = re.sub(r"\s+", " ", text.lower())
-    referral_terms = ("referral", "referred to", "specialty", "consultation")
-    insurance_terms = ("insurance", "member id", "policy number", "coverage", "payer")
+    referral_terms = ("referral", "referred to", "specialty", "speciality", "consultation", "referring provider", "referring physician", "referred by", "referrer", "requested service", "clinical reason", "presenting complaint", "chief complaint", "consultation request")
+    insurance_terms = ("insurance", "member id", "member number", "policy number", "coverage", "payer", "subscriber id", "policy id", "health plan", "insurer")
 
     referral_score = sum(term in normalized for term in referral_terms)
     insurance_score = sum(term in normalized for term in insurance_terms)
