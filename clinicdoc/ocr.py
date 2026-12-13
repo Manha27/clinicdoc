@@ -47,6 +47,12 @@ def extract_text(path: str | Path) -> str:
             if pdf.page_count == 0:
                 raise ValueError("PDF contains no pages")
             for page in pdf:
+                # Prefer the native text layer for digitally generated PDFs.
+                # Scanned pages still use Tesseract OCR.
+                native = page.get_text("text").strip()
+                if len(native) >= 35 and len(native.split()) >= 5:
+                    pages_text.append(native)
+                    continue
                 pix = page.get_pixmap(
                     matrix=fitz.Matrix(2, 2),
                     alpha=False
